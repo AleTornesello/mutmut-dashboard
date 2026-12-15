@@ -1,0 +1,6 @@
+    pkg.mod.x_add__mutmut_1: survived
+    pkg.mod.x_add__mutmut_2: killed
+    pkg.mod.xǁShapeǁarea__mutmut_3: no tests
+    pkg.other.x_helper__mutmut_10: timeout
+    pkg.other.x_helper__mutmut_11: caught by type check
+not a result line

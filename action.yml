@@ -1,0 +1,140 @@
+name: mutmut dashboard
+description: Turn mutmut results into a Stryker-style HTML report, upload it as an artifact and add a job summary.
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  mutants-dir:
+    description: Directory created by `mutmut run`.
+    default: mutants
+  project-root:
+    description: Directory that holds the original sources (where `mutmut run` was run).
+    default: .
+  results-file:
+    description: Optional text output of `mutmut results` to use instead of the mutants directory.
+    default: ""
+  cicd-stats:
+    description: Optional JSON from `mutmut export-cicd-stats` used for the overall totals.
+    default: ""
+  output-dir:
+    description: Where to write the report.
+    default: mutation-report
+  title:
+    description: Report title.
+    default: Mutation testing report
+  threshold-low:
+    description: Scores below this are shown red.
+    default: "60"
+  threshold-high:
+    description: Scores from this are shown green.
+    default: "80"
+  break-under:
+    description: Fail the step when the mutation score is below this value (empty = never fail). The report is uploaded first.
+    default: ""
+  upload-artifact:
+    description: Upload the report as a workflow artifact.
+    default: "true"
+  artifact-name:
+    description: Name of the uploaded artifact.
+    default: mutation-report
+  retention-days:
+    description: Artifact retention in days (empty = repository default).
+    default: ""
+  job-summary:
+    description: Add a Markdown summary to the job page.
+    default: "true"
+  python-version:
+    description: Python used to run the converter (empty = the runner's python3).
+    default: ""
+
+outputs:
+  score:
+    description: Mutation score in percent (empty when there is nothing to score).
+    value: ${{ steps.generate.outputs.score }}
+  total:
+    description: Number of mutants.
+    value: ${{ steps.generate.outputs.total }}
+  survived:
+    description: Number of surviving mutants.
+    value: ${{ steps.generate.outputs.survived }}
+  report-path:
+    description: Path of the generated index.html.
+    value: ${{ steps.generate.outputs.report-path }}
+  markdown-path:
+    description: Path of the generated Markdown summary (for PR comments).
+    value: ${{ steps.generate.outputs.markdown-path }}
+  artifact-url:
+    description: URL of the uploaded artifact.
+    value: ${{ steps.upload.outputs.artifact-url }}
+
+runs:
+  using: composite
+  steps:
+    - if: inputs.python-version != ''
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install mutmut-dashboard
+      shell: bash
+      run: python3 -m pip install --quiet --disable-pip-version-check "$GITHUB_ACTION_PATH"
+
+    - name: Generate report
+      id: generate
+      shell: bash
+      env:
+        MD_MUTANTS_DIR: ${{ inputs.mutants-dir }}
+        MD_PROJECT_ROOT: ${{ inputs.project-root }}
+        MD_RESULTS: ${{ inputs.results-file }}
+        MD_CICD: ${{ inputs.cicd-stats }}
+        MD_OUT: ${{ inputs.output-dir }}
+        MD_TITLE: ${{ inputs.title }}
+        MD_LOW: ${{ inputs.threshold-low }}
+        MD_HIGH: ${{ inputs.threshold-high }}
+        MD_SUMMARY: ${{ inputs.job-summary }}
+      run: |
+        args=(--mutants-dir "$MD_MUTANTS_DIR" --project-root "$MD_PROJECT_ROOT"
+              -o "$MD_OUT/index.html" --json "$MD_OUT/report.json"
+              --stryker-json "$MD_OUT/mutation-testing-report.json" --markdown "$MD_OUT/summary.md"
+              --title "$MD_TITLE" --threshold-low "$MD_LOW" --threshold-high "$MD_HIGH")
+        [ -n "$MD_RESULTS" ] && args+=(--results "$MD_RESULTS")
+        [ -n "$MD_CICD" ] && args+=(--cicd-stats "$MD_CICD")
+        python3 -m mutmut_dashboard "${args[@]}"
+        python3 - "$MD_OUT/report.json" >> "$GITHUB_OUTPUT" <<'PY'
+        import json, sys
+        s = json.load(open(sys.argv[1]))["summary"]
+        print(f"score={'' if s['score'] is None else s['score']}")
+        print(f"total={s['total']}")
+        print(f"survived={s['byStatus'].get('survived', 0)}")
+        PY
+        echo "report-path=$MD_OUT/index.html" >> "$GITHUB_OUTPUT"
+        echo "markdown-path=$MD_OUT/summary.md" >> "$GITHUB_OUTPUT"
+        if [ "$MD_SUMMARY" = "true" ]; then cat "$MD_OUT/summary.md" >> "$GITHUB_STEP_SUMMARY"; fi
+
+    - name: Upload report
+      id: upload
+      if: inputs.upload-artifact == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ inputs.output-dir }}
+        retention-days: ${{ inputs.retention-days || 0 }}
+
+    - name: Link the report in the job summary
+      if: inputs.upload-artifact == 'true' && inputs.job-summary == 'true'
+      shell: bash
+      env:
+        URL: ${{ steps.upload.outputs.artifact-url }}
+      run: printf '\n📦 [Download the full HTML report](%s) (open `index.html`)\n' "$URL" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Check mutation score
+      if: inputs.break-under != ''
+      shell: bash
+      env:
+        SCORE: ${{ steps.generate.outputs.score }}
+        MIN: ${{ inputs.break-under }}
+      run: |
+        python3 -c "import os,sys; s=os.environ['SCORE']; m=float(os.environ['MIN']);
+        ok = s != '' and float(s) >= m
+        print(f'Mutation score {s or \"n/a\"}% (minimum {m}%)'); sys.exit(0 if ok else 1)"

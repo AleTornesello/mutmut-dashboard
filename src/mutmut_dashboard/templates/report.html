@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --panel-2: #f0f2f5; --text: #1d2330; --muted: #5d6677;
+  --border: #dde1e7; --accent: #3b6fd8; --code-bg: #ffffff; --line-hover: #f3f6fb;
+  --killed: #1f9d55; --survived: #d64545; --notests: #e07b1a; --timeout: #2c8fbf;
+  --typecheck: #8a5cd1; --segfault: #b0306f; --ignored: #8a93a3;
+  --score-good: #1f9d55; --score-warn: #d89b12; --score-bad: #d64545;
+  --kw: #a626a4; --str: #3a8a2e; --num: #b76b01; --com: #8a93a3; --fn: #2f6fca; --deco: #c18401;
+  --add-bg: #e6f6ea; --add-fg: #1b6b37; --del-bg: #fdecec; --del-fg: #a12c2c;
+  --mark: rgba(214, 69, 69, .22);
+  --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #0f131a; --panel: #171c25; --panel-2: #1e2430; --text: #e3e7ee; --muted: #98a2b3;
+  --border: #2a3140; --accent: #6d9bff; --code-bg: #141922; --line-hover: #1b2230;
+  --killed: #3cc47c; --survived: #ff6b6b; --notests: #ff9f43; --timeout: #4fb3e6;
+  --typecheck: #b18cff; --segfault: #e0609f; --ignored: #7d8796;
+  --score-good: #3cc47c; --score-warn: #f2c14e; --score-bad: #ff6b6b;
+  --kw: #d38bdf; --str: #8fd17b; --num: #f0a45d; --com: #6f7a8b; --fn: #7fb0ff; --deco: #e5c07b;
+  --add-bg: #15301f; --add-fg: #8fe0a9; --del-bg: #3a1a1d; --del-fg: #ff9a9a;
+  --mark: rgba(255, 107, 107, .28);
+  --shadow: none;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code, pre, .mono { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace; font-size: 13px; }
+button { font: inherit; color: inherit; }
+header.top { display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+header.top h1 { font-size: 17px; margin: 0; font-weight: 650; }
+header.top .meta { color: var(--muted); font-size: 12px; }
+header.top nav { margin-left: auto; display: flex; gap: 4px; align-items: center; }
+.tab { padding: 6px 12px; border-radius: 6px; color: var(--muted); border: 0; background: none; cursor: pointer; }
+.tab.active, .tab:hover { background: var(--panel-2); color: var(--text); text-decoration: none; }
+.icon-btn { border: 1px solid var(--border); background: var(--panel); border-radius: 6px; padding: 5px 9px; cursor: pointer; }
+.icon-btn:hover { background: var(--panel-2); }
+main { padding: 20px 24px 60px; max-width: 1400px; margin: 0 auto; }
+.crumbs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 16px; color: var(--muted); }
+.crumbs a, .crumbs span.cur { font-weight: 550; }
+.crumbs span.cur { color: var(--text); }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); }
+.banner { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); }
+.banner.warn { border-color: var(--score-warn); }
+.summary { display: grid; grid-template-columns: 220px 1fr; gap: 16px; margin-bottom: 16px; }
+@media (max-width: 800px) { .summary { grid-template-columns: 1fr; } }
+.score-card { padding: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.ring { position: relative; width: 140px; height: 140px; }
+.ring svg { transform: rotate(-90deg); }
+.ring .val { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ring .val b { font-size: 28px; font-weight: 700; }
+.ring .val small { color: var(--muted); font-size: 12px; }
+.stats { padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.tile { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; background: var(--panel); cursor: pointer; text-align: left; }
+.tile:hover { background: var(--panel-2); }
+.tile .n { font-size: 20px; font-weight: 700; }
+.tile .l { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.stack { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--panel-2); }
+.stack span { height: 100%; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.toolbar input[type=search], .toolbar select { padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); min-width: 220px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel); cursor: pointer; font-size: 12.5px; user-select: none; }
+.chip.off { opacity: .45; }
+.chip .c { color: var(--muted); }
+.spacer { flex: 1; }
+table.grid { width: 100%; border-collapse: collapse; }
+table.grid th, table.grid td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+table.grid th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--panel-2); position: sticky; top: 53px; cursor: pointer; user-select: none; }
+table.grid th:first-child, table.grid td:first-child { text-align: left; }
+table.grid td.l, table.grid th.l { text-align: left; }
+table.grid tr:hover td { background: var(--line-hover); }
+table.grid tr:last-child td { border-bottom: 0; }
+td.name { max-width: 520px; overflow: hidden; text-overflow: ellipsis; }
+td.wrap { white-space: normal; }
+.scorecell { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.bar { width: 110px; height: 8px; border-radius: 4px; background: var(--panel-2); overflow: hidden; }
+.bar span { display: block; height: 100%; }
+.pct { min-width: 52px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.num { font-variant-numeric: tabular-nums; }
+.zero { color: var(--muted); opacity: .5; }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; }
+.code { overflow-x: auto; background: var(--code-bg); border-radius: 0 0 10px 10px; }
+.code table { border-collapse: collapse; width: 100%; }
+.code td { padding: 0; vertical-align: top; }
+.code td.ln { width: 1%; padding: 0 10px 0 14px; color: var(--muted); text-align: right; user-select: none; font-variant-numeric: tabular-nums; border-right: 3px solid transparent; }
+.code td.src { padding: 0 12px; white-space: pre; }
+.code tr.has td.ln { cursor: pointer; }
+.code tr.line:hover td { background: var(--line-hover); }
+.code .badges { display: inline-flex; gap: 3px; margin-left: 14px; vertical-align: 1px; }
+.mb { border: 0; border-radius: 9px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; font-weight: 700; color: #fff; cursor: pointer; line-height: 18px; font-family: system-ui, sans-serif; }
+.mb.sel { outline: 2px solid var(--text); outline-offset: 1px; }
+mark.mut { background: var(--mark); color: inherit; border-radius: 2px; box-shadow: inset 0 -2px 0 var(--survived); }
+mark.mut.zero-w { display: inline-block; width: 2px; height: 1em; background: var(--survived); vertical-align: -2px; }
+.tk-kw { color: var(--kw); } .tk-str { color: var(--str); } .tk-num { color: var(--num); } .tk-com { color: var(--com); font-style: italic; } .tk-fn { color: var(--fn); } .tk-deco { color: var(--deco); } .tk-bi { color: var(--fn); }
+.detail td { padding: 0 !important; background: var(--panel-2); }
+.detail .inner { margin: 6px 12px 10px 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); white-space: normal; font-family: system-ui, sans-serif; font-size: 13.5px; }
+.detail h3 { margin: 0 0 8px; font-size: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.detail .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0; color: var(--muted); }
+.detail .kv b { color: var(--text); font-weight: 500; }
+.change { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.change code { padding: 2px 6px; border-radius: 4px; white-space: pre-wrap; }
+.change .o { background: var(--del-bg); color: var(--del-fg); text-decoration: line-through; }
+.change .r { background: var(--add-bg); color: var(--add-fg); }
+pre.diff { margin: 8px 0; padding: 8px 0; border: 1px solid var(--border); border-radius: 6px; background: var(--code-bg); overflow-x: auto; }
+pre.diff span { display: block; padding: 0 12px; }
+pre.diff .a { background: var(--add-bg); color: var(--add-fg); }
+pre.diff .d { background: var(--del-bg); color: var(--del-fg); }
+pre.diff .h { color: var(--muted); }
+.cmds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cmd { border: 1px solid var(--border); background: var(--panel-2); padding: 3px 8px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+.cmd:hover { border-color: var(--accent); }
+.tests { margin: 4px 0 0; padding-left: 18px; max-height: 160px; overflow: auto; }
+.empty { padding: 40px; text-align: center; color: var(--muted); }
+.kbd { font-size: 11px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: var(--muted); }
+.hint { color: var(--muted); font-size: 12px; }
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.show { opacity: .92; }
+.fnlist h4 { margin: 0; padding: 10px 14px 4px; font-size: 13px; }
+footer { color: var(--muted); font-size: 12px; text-align: center; padding: 20px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1 id="title"></h1>
+    <div class="meta" id="meta"></div>
+  </div>
+  <nav>
+    <a class="tab" id="tab-files" href="#/">Files</a>
+    <a class="tab" id="tab-mutants" href="#/mutants">Mutants</a>
+    <button class="icon-btn" id="theme" title="Toggle dark mode" aria-label="Toggle dark mode"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:block"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg></button>
+  </nav>
+</header>
+<main id="app"></main>
+<footer id="footer"></footer>
+<div class="toast" id="toast"></div>
+<script type="application/json" id="report-data">{{DATA}}</script>
+<script>
+(function () {
+"use strict";
+const DATA = JSON.parse(document.getElementById("report-data").textContent);
+
+// ---------------------------------------------------------------- statuses
+const STATUSES = [
+  { key: "killed", label: "Killed", emoji: "🎉", color: "--killed", kind: "detected" },
+  { key: "timeout", label: "Timeout", emoji: "⏰", color: "--timeout", kind: "detected" },
+  { key: "type check", label: "Type check", emoji: "🧙", color: "--typecheck", kind: "detected" },
+  { key: "segfault", label: "Segfault", emoji: "💥", color: "--segfault", kind: "detected" },
+  { key: "survived", label: "Survived", emoji: "🙁", color: "--survived", kind: "undetected" },
+  { key: "no tests", label: "No tests", emoji: "🫥", color: "--notests", kind: "undetected" },
+  { key: "skipped", label: "Skipped", emoji: "🔇", color: "--ignored", kind: "ignored" },
+  { key: "suspicious", label: "Suspicious", emoji: "🤔", color: "--ignored", kind: "ignored" },
+  { key: "not checked", label: "Not checked", emoji: "❔", color: "--ignored", kind: "ignored" },
+  { key: "interrupted", label: "Interrupted", emoji: "🛑", color: "--ignored", kind: "ignored" },
+];
+const S = Object.fromEntries(STATUSES.map((s) => [s.key, s]));
+const SEVERITY = ["survived", "no tests", "timeout", "suspicious", "segfault", "type check", "killed", "skipped", "not checked", "interrupted"];
+const sev = (st) => { const i = SEVERITY.indexOf(st); return i < 0 ? 99 : i; };
+const statusMeta = (st) => S[st] || { key: st, label: st, emoji: "?", color: "--ignored", kind: "ignored" };
+const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const colorOf = (st) => `var(${statusMeta(st).color})`;
+
+// ---------------------------------------------------------------- helpers
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const $ = (sel, root = document) => root.querySelector(sel);
+function h(html) { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content; }
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 1400); }
+function copy(text) {
+  const done = () => toast("Copied: " + text);
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+  else fallbackCopy(text, done);
+}
+function fallbackCopy(text, done) { const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); done(); } catch (e) {} ta.remove(); }
+function store(key, val) { try { if (val === undefined) return localStorage.getItem("mutmut-dashboard:" + key); localStorage.setItem("mutmut-dashboard:" + key, val); } catch (e) { return null; } }
+
+function counts(mutants) {
+  const by = {};
+  for (const m of mutants) by[m.status] = (by[m.status] || 0) + 1;
+  return finish({ total: mutants.length, byStatus: by });
+}
+function finish(c) {
+  const by = c.byStatus;
+  c.detected = STATUSES.filter((s) => s.kind === "detected").reduce((a, s) => a + (by[s.key] || 0), 0);
+  c.undetected = STATUSES.filter((s) => s.kind === "undetected").reduce((a, s) => a + (by[s.key] || 0), 0);
+  const valid = c.detected + c.undetected;
+  c.score = valid ? (100 * c.detected) / valid : null;
+  const cov = c.detected + (by["survived"] || 0);
+  c.coveredScore = cov ? (100 * c.detected) / cov : null;
+  return c;
+}
+function mergeCounts(list) {
+  const by = {}; let total = 0;
+  for (const c of list) { total += c.total; for (const k in c.byStatus) by[k] = (by[k] || 0) + c.byStatus[k]; }
+  return finish({ total, byStatus: by });
+}
+const TH = DATA.thresholds || { low: 60, high: 80 };
+function scoreColor(score) {
+  if (score == null) return "var(--ignored)";
+  return score >= TH.high ? "var(--score-good)" : score >= TH.low ? "var(--score-warn)" : "var(--score-bad)";
+}
+const fmtPct = (s) => (s == null ? "–" : (Math.round(s * 10) / 10).toFixed(1) + "%");
+const fmtDur = (d) => (d == null ? "–" : d < 1 ? Math.round(d * 1000) + " ms" : d.toFixed(2) + " s");
+
+// ---------------------------------------------------------------- data prep
+const FILES = DATA.files.map((f) => ({ ...f, lines: f.source != null ? f.source.split("\n") : null }));
+if (FILES.length && FILES.every((f) => f.lines && f.lines[f.lines.length - 1] === "")) FILES.forEach((f) => f.lines.pop());
+for (const f of FILES) { f.counts = counts(f.mutants); for (const m of f.mutants) m.file = f; }
+const FILE_BY_PATH = Object.fromEntries(FILES.map((f) => [f.path, f]));
+const ALL_MUTANTS = FILES.flatMap((f) => f.mutants);
+const MUTANT_BY_ID = Object.fromEntries(ALL_MUTANTS.map((m) => [m.id, m]));
+const LISTED = counts(ALL_MUTANTS);
+const OVERALL = finish(Object.assign({}, DATA.summary, { byStatus: Object.assign({}, DATA.summary.byStatus) }));
+// "results" input without killed mutants: per-file scores would be misleading.
+const PARTIAL = DATA.sourceKind === "results" && !(LISTED.byStatus["killed"] > 0);
+const MUTATORS = [...new Set(ALL_MUTANTS.map((m) => m.mutator))].sort();
+const RICH = ALL_MUTANTS.some((m) => m.mutator !== "unknown");
+
+// Directory tree
+function buildTree() {
+  const root = { name: "", path: "", dirs: {}, files: [] };
+  for (const f of FILES) {
+    const parts = f.path.split("/");
+    let node = root;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const p = parts.slice(0, i + 1).join("/");
+      node = node.dirs[parts[i]] || (node.dirs[parts[i]] = { name: parts[i], path: p, dirs: {}, files: [] });
+    }
+    node.files.push(f);
+  }
+  (function agg(n) { n.counts = mergeCounts([...Object.values(n.dirs).map(agg), ...n.files.map((f) => f.counts)]); return n.counts; })(root);
+  return root;
+}
+const TREE = buildTree();
+function findDir(path) {
+  if (!path) return TREE;
+  let n = TREE;
+  for (const part of path.split("/")) { n = n.dirs[part]; if (!n) return null; }
+  return n;
+}
+// Skip chains of directories that contain a single directory and no files.
+function collapse(dir) {
+  let d = dir, label = dir.name;
+  while (d.files.length === 0 && Object.keys(d.dirs).length === 1) { d = Object.values(d.dirs)[0]; label += "/" + d.name; }
+  return { dir: d, label };
+}
+
+// ---------------------------------------------------------------- python highlighting
+const KW = new Set("False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield match case".split(" "));
+const BI = new Set("print len range int str float bool list dict set tuple isinstance super self cls object type open map filter zip enumerate sorted min max sum any all abs repr hasattr getattr setattr".split(" "));
+// Returns, per line, a list of [start, end, cls] token ranges. Handles multi-line strings.
+function tokenize(lines) {
+  const out = []; let open = null; // open triple-quote delimiter
+  const re = /(#.*$)|([rRbBuUfF]{0,2}(?:"""|'''|"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?))|(\b\d[\d_]*\.?\d*(?:[eE][+-]?\d+)?[jJ]?\b|\.\d+)|(@[\w.]+)|([A-Za-z_]\w*)/g;
+  for (const line of lines) {
+    const toks = []; let i = 0;
+    if (open) {
+      const end = line.indexOf(open);
+      if (end < 0) { toks.push([0, line.length, "str"]); out.push(toks); continue; }
+      toks.push([0, end + 3, "str"]); i = end + 3; open = null;
+    }
+    re.lastIndex = i; let m, prevWord = "";
+    while ((m = re.exec(line))) {
+      const s = m.index;
+      if (m[1]) toks.push([s, s + m[1].length, "com"]);
+      else if (m[2]) {
+        const tq = m[2].match(/"""|'''/);
+        if (tq) {
+          const startQ = s + m[2].indexOf(tq[0]);
+          const close = line.indexOf(tq[0], startQ + 3);
+          if (close < 0) { toks.push([s, line.length, "str"]); open = tq[0]; break; }
+          toks.push([s, close + 3, "str"]); re.lastIndex = close + 3;
+        } else toks.push([s, s + m[2].length, "str"]);
+      } else if (m[3]) toks.push([s, s + m[3].length, "num"]);
+      else if (m[4]) toks.push([s, s + m[4].length, "deco"]);
+      else if (m[5]) {
+        const w = m[5];
+        if (KW.has(w)) toks.push([s, s + w.length, "kw"]);
+        else if (prevWord === "def" || prevWord === "class") toks.push([s, s + w.length, "fn"]);
+        else if (BI.has(w)) toks.push([s, s + w.length, "bi"]);
+        prevWord = w; continue;
+      }
+      prevWord = "";
+    }
+    out.push(toks);
+  }
+  return out;
+}
+// Render a line with token colours and optional highlighted ranges [[start,end]].
+function renderLine(text, toks, marks) {
+  const cuts = new Set([0, text.length]);
+  for (const t of toks) { cuts.add(t[0]); cuts.add(Math.min(t[1], text.length)); }
+  for (const mk of marks) { cuts.add(mk[0]); cuts.add(mk[1]); }
+  const pts = [...cuts].filter((x) => x >= 0 && x <= text.length).sort((a, b) => a - b);
+  let html = "";
+  for (const mk of marks) if (mk[0] === mk[1] && mk[0] === 0) html += '<mark class="mut zero-w"></mark>';
+  for (let k = 0; k < pts.length - 1; k++) {
+    const a = pts[k], b = pts[k + 1];
+    const tok = toks.find((t) => t[0] <= a && b <= t[1]);
+    const inMark = marks.some((mk) => mk[0] <= a && b <= mk[1] && mk[0] !== mk[1]);
+    let seg = esc(text.slice(a, b));
+    if (tok) seg = `<span class="tk-${tok[2]}">${seg}</span>`;
+    if (inMark) seg = `<mark class="mut">${seg}</mark>`;
+    html += seg;
+    for (const mk of marks) if (mk[0] === mk[1] && mk[0] === b && b > 0) html += '<mark class="mut zero-w"></mark>';
+  }
+  return html || " ";
+}
+
+// ---------------------------------------------------------------- UI pieces
+function ring(c, hide) {
+  const r = 60, circ = 2 * Math.PI * r, s = hide ? null : c.score;
+  const off = s == null ? circ : circ * (1 - s / 100);
+  return `<div class="ring"><svg width="140" height="140"><circle cx="70" cy="70" r="${r}" fill="none" stroke="var(--panel-2)" stroke-width="12"/>
+    <circle cx="70" cy="70" r="${r}" fill="none" stroke="${scoreColor(s)}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${off}"/></svg>
+    <div class="val"><b style="color:${scoreColor(s)}">${fmtPct(s)}</b><small>${hide ? "killed not listed" : "mutation score"}</small></div></div>`;
+}
+function stackBar(c) {
+  if (!c.total) return '<div class="stack"></div>';
+  return '<div class="stack">' + STATUSES.filter((s) => c.byStatus[s.key]).map((s) =>
+    `<span title="${esc(s.label)}: ${c.byStatus[s.key]}" style="width:${(100 * c.byStatus[s.key]) / c.total}%;background:${colorOf(s.key)}"></span>`).join("") + "</div>";
+}
+function summaryBlock(c, opts = {}) {
+  const tiles = STATUSES.filter((s) => c.byStatus[s.key] || (["killed", "survived", "no tests", "timeout"].includes(s.key) && !(opts.hideScore && s.key === "killed"))).map((s) =>
+    `<button class="tile" data-status="${esc(s.key)}" title="Show ${esc(s.label.toLowerCase())} mutants">
+       <div class="n num">${c.byStatus[s.key] || 0}</div><div class="l"><span class="dot" style="background:${colorOf(s.key)}"></span>${s.emoji} ${esc(s.label)}</div></button>`).join("");
+  return `<div class="summary">
+    <div class="card score-card">${ring(c, opts.hideScore)}
+      ${opts.hideScore ? "" : `<div class="hint">covered code: <b>${fmtPct(c.coveredScore)}</b></div>`}</div>
+    <div class="card stats">
+      <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:baseline">
+        <div><span class="hint">Total mutants</span> <b class="num" style="font-size:18px">${c.total}</b></div>
+        ${opts.hideScore ? "" : `<div><span class="hint">Detected</span> <b class="num" style="color:var(--killed)">${c.detected}</b></div>`}
+        <div><span class="hint">Undetected</span> <b class="num" style="color:var(--survived)">${c.undetected}</b></div>
+        ${opts.extra || ""}
+      </div>
+      ${stackBar(c)}
+      <div class="tiles">${tiles}</div>
+    </div></div>`;
+}
+function scoreCell(c, hide) {
+  if (hide || c.score == null) return `<div class="scorecell"><span class="pct zero">–</span></div>`;
+  return `<div class="scorecell"><div class="bar"><span style="width:${c.score}%;background:${scoreColor(c.score)}"></span></div><span class="pct" style="color:${scoreColor(c.score)}">${fmtPct(c.score)}</span></div>`;
+}
+const numCell = (n) => `<td class="num${n ? "" : " zero"}">${n || 0}</td>`;
+function crumbs(path, isFile) {
+  const parts = path ? path.split("/") : [];
+  let html = '<div class="crumbs"><a href="#/">All files</a>';
+  parts.forEach((p, i) => {
+    const sub = parts.slice(0, i + 1).join("/");
+    const last = i === parts.length - 1;
+    html += " / " + (last ? `<span class="cur">${esc(p)}</span>` : `<a href="#/d/${encodeURIComponent(sub)}">${esc(p)}</a>`);
+  });
+  return html + "</div>";
+}
+function banners() {
+  let html = "";
+  if (PARTIAL) html += `<div class="banner warn">This report was built from <code>mutmut results</code> output, which lists only the mutants that were not killed. The overall score uses ${DATA.summary && DATA.summary.byStatus && DATA.summary.byStatus.killed ? "the totals from <code>export-cicd-stats</code>" : "the listed mutants only"}; per-file scores are hidden. Generate from the <code>mutants/</code> directory for diffs, exact locations and per-file scores.</div>`;
+  else if (DATA.sourceKind === "results") html += `<div class="banner">Built from <code>mutmut results</code> output: mutants are placed on their function, without diffs. Generate from the <code>mutants/</code> directory for full detail.</div>`;
+  for (const w of DATA.warnings || []) html += `<div class="banner warn">⚠ ${esc(w)}</div>`;
+  return html;
+}
+
+// ---------------------------------------------------------------- views
+const app = $("#app");
+let state = { status: null, q: "", mutator: "", sort: null };
+
+function viewDir(path) {
+  const dir = findDir(path);
+  if (!dir) return viewNotFound();
+  const c = path ? dir.counts : OVERALL;
+  const rows = [];
+  for (const sub of Object.values(dir.dirs)) { const { dir: d, label } = collapse(sub); rows.push({ kind: "dir", label: label + "/", href: "#/d/" + encodeURIComponent(d.path), c: d.counts }); }
+  for (const f of dir.files) rows.push({ kind: "file", label: f.path.split("/").pop(), href: "#/f/" + encodeURIComponent(f.path), c: f.counts });
+  const sortKey = state.sort || "name";
+  const val = (r) => sortKey === "name" ? r.label : sortKey === "score" ? (r.c.score == null ? 101 : r.c.score) : sortKey === "total" ? -r.c.total : -(r.c.byStatus[sortKey] || 0);
+  rows.sort((a, b) => (a.kind !== b.kind && sortKey === "name" ? (a.kind === "dir" ? -1 : 1) : 0) || (val(a) < val(b) ? -1 : val(a) > val(b) ? 1 : 0));
+  const other = (c) => c.total - ["killed", "survived", "no tests", "timeout"].reduce((a, k) => a + (c.byStatus[k] || 0), 0);
+  const q = state.q.toLowerCase();
+  const visible = rows.filter((r) => !q || r.label.toLowerCase().includes(q));
+  const allFilesMatching = q ? FILES.filter((f) => f.path.toLowerCase().includes(q) && !(f.path.startsWith(path ? path + "/" : "") && visible.some((r) => r.href === "#/f/" + encodeURIComponent(f.path)))) : [];
+  app.innerHTML = crumbs(path) + banners() + summaryBlock(c, { hideScore: PARTIAL && !!path }) +
+    `<div class="card"><div class="toolbar"><input type="search" id="q" placeholder="Filter files…  ( / )" value="${esc(state.q)}">
+      <span class="spacer"></span><span class="hint">${FILES.length} file${FILES.length === 1 ? "" : "s"} · thresholds ${TH.low}% / ${TH.high}%</span></div>
+     <table class="grid"><thead><tr>
+       <th data-sort="name">File / directory</th><th data-sort="score">Mutation score</th>
+       <th data-sort="killed">🎉 Killed</th><th data-sort="survived">🙁 Survived</th><th data-sort="no tests">🫥 No tests</th>
+       <th data-sort="timeout">⏰ Timeout</th><th>Other</th><th data-sort="total">Total</th></tr></thead><tbody>
+     ${visible.concat(allFilesMatching.map((f) => ({ kind: "file", label: f.path, href: "#/f/" + encodeURIComponent(f.path), c: f.counts }))).map((r) => `<tr>
+       <td class="name">${r.kind === "dir" ? "📁" : "📄"} <a href="${r.href}">${esc(r.label)}</a></td>
+       <td>${scoreCell(r.c, PARTIAL)}</td>${PARTIAL ? '<td class="num zero">–</td>' : numCell(r.c.byStatus.killed)}${numCell(r.c.byStatus.survived)}${numCell(r.c.byStatus["no tests"])}${numCell(r.c.byStatus.timeout)}${numCell(other(r.c))}<td class="num">${r.c.total}</td></tr>`).join("")}
+     </tbody></table>${visible.length || allFilesMatching.length ? "" : '<div class="empty">No files match.</div>'}</div>`;
+  bindSearch(() => viewDir(path));
+  app.querySelectorAll("th[data-sort]").forEach((th) => th.addEventListener("click", () => { state.sort = th.dataset.sort; viewDir(path); }));
+  bindTiles();
+}
+
+function bindSearch(rerender) {
+  const q = $("#q");
+  if (!q) return;
+  q.addEventListener("input", () => {
+    state.q = q.value; const pos = q.selectionStart; rerender();
+    const n = $("#q"); n.focus(); n.setSelectionRange(pos, pos);
+  });
+}
+function bindTiles() {
+  app.querySelectorAll(".tile[data-status]").forEach((t) => t.addEventListener("click", () => { state.status = t.dataset.status; location.hash = "#/mutants"; }));
+}
+
+function viewMutants() {
+  const active = state.status ? new Set([state.status]) : null;
+  const q = state.q.toLowerCase();
+  const list = ALL_MUTANTS.filter((m) =>
+    (!active || active.has(m.status)) && (!state.mutator || m.mutator === state.mutator) &&
+    (!q || (m.id + " " + m.file.path + " " + m.function + " " + (m.original || "") + " " + (m.replacement || "")).toLowerCase().includes(q)));
+  list.sort((a, b) => sev(a.status) - sev(b.status) || a.file.path.localeCompare(b.file.path) || ((a.span || [0])[0] - (b.span || [0])[0]) || a.number - b.number);
+  const limit = state.limit || 300;
+  const chips = STATUSES.filter((s) => LISTED.byStatus[s.key]).map((s) =>
+    `<span class="chip${active && !active.has(s.key) ? " off" : ""}" data-status="${esc(s.key)}"><span class="dot" style="background:${colorOf(s.key)}"></span>${esc(s.label)} <span class="c">${LISTED.byStatus[s.key]}</span></span>`).join("");
+  app.innerHTML = banners() + `<div class="card"><div class="toolbar">
+      <span class="chip${active ? " off" : ""}" data-status="">All <span class="c">${ALL_MUTANTS.length}</span></span>${chips}
+      <span class="spacer"></span>
+      ${MUTATORS.length > 1 ? `<select id="mutator"><option value="">All mutators</option>${MUTATORS.map((m) => `<option${m === state.mutator ? " selected" : ""}>${esc(m)}</option>`).join("")}</select>` : ""}
+      <input type="search" id="q" placeholder="Search id, file, function, code…  ( / )" value="${esc(state.q)}"></div>
+    <table class="grid"><thead><tr><th class="l">Status</th><th class="l">Location</th><th class="l">Function</th>${RICH ? '<th class="l">Mutator</th><th class="l">Change</th><th>Duration</th>' : ""}</tr></thead><tbody>
+    ${list.slice(0, limit).map((m) => `<tr>
+      <td class="l"><span class="pill" style="background:${colorOf(m.status)}">${statusMeta(m.status).emoji} ${esc(statusMeta(m.status).label)}</span></td>
+      <td class="l name"><a href="#/f/${encodeURIComponent(m.file.path)}@${encodeURIComponent(m.id)}">${esc(m.file.path)}${m.span ? ":" + m.span[0] : ""}</a></td>
+      <td class="l mono">${esc(m.function)} <span class="hint">#${m.number}</span></td>
+      ${RICH ? `<td class="l">${esc(m.mutator)}</td><td class="l wrap">${changeHtml(m, true)}</td><td class="num">${fmtDur(m.duration)}</td>` : ""}</tr>`).join("")}
+    </tbody></table>
+    ${list.length > limit ? `<div class="empty"><button class="icon-btn" id="more">Show ${Math.min(list.length - limit, 300)} more (${list.length - limit} hidden)</button></div>` : ""}
+    ${list.length ? "" : '<div class="empty">No mutants match these filters. 🎉</div>'}</div>`;
+  app.querySelectorAll(".chip[data-status]").forEach((c) => c.addEventListener("click", () => { state.status = c.dataset.status || null; state.limit = 0; viewMutants(); }));
+  const sel = $("#mutator"); if (sel) sel.addEventListener("change", () => { state.mutator = sel.value; viewMutants(); });
+  const more = $("#more"); if (more) more.addEventListener("click", () => { state.limit = limit + 300; viewMutants(); });
+  bindSearch(viewMutants);
+}
+
+function changeHtml(m, compact) {
+  if (m.original == null && m.replacement == null) return '<span class="hint">–</span>';
+  const cut = (s) => (compact && s.length > 60 ? s.slice(0, 57) + "…" : s);
+  const o = m.original != null && m.original !== "" ? `<code class="o">${esc(cut(m.original))}</code>` : "";
+  const r = m.replacement != null ? (m.replacement === "" ? '<span class="hint">(removed)</span>' : `<code class="r">${esc(cut(m.replacement))}</code>`) : "";
+  return `<span class="change">${o}${o && r ? " → " : ""}${r}</span>`;
+}
+
+function detailHtml(m) {
+  const st = statusMeta(m.status);
+  const diff = m.diff ? `<pre class="diff">${m.diff.split("\n").map((l) =>
+    `<span class="${l.startsWith("+++") || l.startsWith("---") || l.startsWith("@@") ? "h" : l[0] === "+" ? "a" : l[0] === "-" ? "d" : ""}">${esc(l) || " "}</span>`).join("")}</pre>` : "";
+  const tests = m.tests && m.tests.length ? `<details${m.tests.length <= 5 ? " open" : ""}><summary>${m.tests.length} covering test${m.tests.length > 1 ? "s" : ""}</summary><ul class="tests mono">${m.tests.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></details>` : "";
+  const advice = {
+    "survived": "The tests ran this code but none failed. Add an assertion that distinguishes the original from the mutant.",
+    "no tests": "No test executes this code. Add a test that calls it.",
+    "timeout": "The mutant made the tests run too long (e.g. an infinite loop). Usually counts as detected.",
+    "suspicious": "The test run was much slower than expected; mutmut could not decide.",
+  }[m.status];
+  return `<div class="inner">
+    <h3><span class="pill" style="background:${colorOf(m.status)}">${st.emoji} ${esc(st.label)}</span>
+      <span class="mono">${esc(m.function)}</span><span class="hint">mutant #${m.number} · ${esc(m.mutator)}</span>
+      <span class="spacer"></span>
+      <button class="icon-btn" data-nav="-1" title="Previous undetected (k)">↑</button><button class="icon-btn" data-nav="1" title="Next undetected (j)">↓</button>
+      <button class="icon-btn" data-close title="Close (Esc)">✕</button></h3>
+    ${advice ? `<div class="hint">${esc(advice)}</div>` : ""}
+    ${m.original != null || m.replacement != null ? changeHtml(m) : ""}
+    ${diff || (DATA.sourceKind === "results" ? '<div class="hint" style="margin-top:6px">No diff in <code>mutmut results</code> output: run <code>mutmut show</code> below, or build the report from the <code>mutants/</code> directory.</div>' : "")}
+    <div class="kv">
+      <span>Mutant</span><b class="mono">${esc(m.id)}</b>
+      ${m.span ? `<span>Location</span><b>line ${m.span[0]}:${m.span[1] + 1}${m.span[2] !== m.span[0] ? ` – ${m.span[2]}:${m.span[3] + 1}` : ""}</b>` : ""}
+      ${m.exitCode != null ? `<span>Exit code</span><b>${m.exitCode}</b>` : ""}
+      ${m.duration != null ? `<span>Duration</span><b>${fmtDur(m.duration)}</b>` : ""}
+      ${m.typeCheckError ? `<span>Type error</span><b class="mono">${esc(m.typeCheckError)}</b>` : ""}
+    </div>
+    ${tests}
+    <div class="cmds">
+      <button class="cmd mono" data-copy="mutmut show ${esc(m.id)}">⧉ mutmut show</button>
+      <button class="cmd mono" data-copy="mutmut apply ${esc(m.id)}">⧉ mutmut apply</button>
+      <button class="cmd mono" data-copy="mutmut run &quot;${esc(m.id)}&quot;">⧉ mutmut run (retest)</button>
+      <button class="cmd mono" data-copy="${esc(location.href.split("#")[0])}#/f/${encodeURIComponent(m.file.path)}@${encodeURIComponent(m.id)}">⧉ link</button>
+    </div></div>`;
+}
+
+function viewFile(path, selectedId) {
+  const f = FILE_BY_PATH[path];
+  if (!f) return viewNotFound();
+  const fileStatuses = STATUSES.filter((s) => f.counts.byStatus[s.key]);
+  const hidden = state.hidden || (state.hidden = new Set());
+  const visible = f.mutants.filter((m) => !hidden.has(m.status));
+  const undetected = visible.filter((m) => statusMeta(m.status).kind === "undetected");
+  const chips = fileStatuses.map((s) =>
+    `<span class="chip${hidden.has(s.key) ? " off" : ""}" data-status="${esc(s.key)}"><span class="dot" style="background:${colorOf(s.key)}"></span>${esc(s.label)} <span class="c">${f.counts.byStatus[s.key]}</span></span>`).join("");
+  let body;
+  if (f.lines) {
+    const toks = tokenize(f.lines);
+    const byLine = {}; const unplaced = [];
+    for (const m of visible) { if (m.span) (byLine[m.span[0]] = byLine[m.span[0]] || []).push(m); else unplaced.push(m); }
+    const sel = selectedId ? MUTANT_BY_ID[selectedId] : null;
+    const selVisible = sel && sel.file === f && visible.includes(sel) ? sel : null;
+    const marksFor = (ln) => {
+      if (!selVisible || !selVisible.span) return [];
+      const [sl, sc, el, ec] = selVisible.span;
+      if (ln < sl || ln > el) return [];
+      const len = f.lines[ln - 1].length;
+      return [[ln === sl ? sc : 0, ln === el ? Math.min(ec, len) : len]];
+    };
+    const detailLine = selVisible && selVisible.span ? selVisible.span[2] : -1;
+    let rows = "";
+    f.lines.forEach((text, i) => {
+      const ln = i + 1; const ms = byLine[ln] || [];
+      ms.sort((a, b) => sev(a.status) - sev(b.status) || a.number - b.number);
+      const worst = ms.length ? ms[0].status : null;
+      const badges = ms.length ? `<span class="badges">${ms.map((m) =>
+        `<button class="mb${selVisible === m ? " sel" : ""}" data-id="${esc(m.id)}" title="${esc(statusMeta(m.status).label)} · ${esc(m.mutator)} · ${esc(m.function)} #${m.number}" style="background:${colorOf(m.status)}">${statusMeta(m.status).emoji}</button>`).join("")}</span>` : "";
+      rows += `<tr class="line${ms.length ? " has" : ""}" id="L${ln}"><td class="ln"${worst ? ` style="border-right-color:${colorOf(worst)}" data-first="${esc(ms[0].id)}"` : ""}>${ln}</td><td class="src">${renderLine(text, toks[i] || [], marksFor(ln))}${badges}</td></tr>`;
+      if (ln === detailLine) rows += `<tr class="detail"><td colspan="2">${detailHtml(selVisible)}</td></tr>`;
+    });
+    body = `<div class="code mono"><table>${rows}</table></div>` + (unplaced.length ? mutantTable(unplaced, "Mutants without a location") : "");
+  } else {
+    const groups = {};
+    for (const m of visible) (groups[m.function] = groups[m.function] || []).push(m);
+    body = `<div class="fnlist">` + Object.keys(groups).sort().map((fn) => `<h4 class="mono">${esc(fn)}</h4>` + mutantTable(groups[fn])).join("") + `</div>` +
+      (visible.length ? "" : '<div class="empty">No mutants to show.</div>');
+    const sel = selectedId && MUTANT_BY_ID[selectedId];
+    if (sel) body = `<div class="detail" style="padding:6px">${detailHtml(sel).replace('class="inner"', 'class="inner" style="margin:6px"')}</div>` + body;
+  }
+  app.innerHTML = crumbs(path, true) + banners() + summaryBlock(f.counts, { hideScore: PARTIAL }) +
+    `<div class="card"><div class="toolbar">${chips}<span class="spacer"></span>
+      <span class="hint">${undetected.length} undetected · <span class="kbd">j</span>/<span class="kbd">k</span> next/previous · <span class="kbd">Esc</span> close</span></div>${body}</div>`;
+
+  app.querySelectorAll(".chip[data-status]").forEach((c) => c.addEventListener("click", () => {
+    const st = c.dataset.status; hidden.has(st) ? hidden.delete(st) : hidden.add(st); viewFile(path, selectedId);
+  }));
+  app.querySelectorAll(".mb[data-id], tr.has td.ln, .mrow[data-id]").forEach((b) => b.addEventListener("click", () => {
+    const id = b.dataset.id || b.dataset.first;
+    go(path, id === selectedId ? null : id);
+  }));
+  app.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => go(path, null)));
+  app.querySelectorAll("[data-nav]").forEach((b) => b.addEventListener("click", () => step(+b.dataset.nav)));
+  app.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () => copy(b.dataset.copy)));
+  bindTiles();
+  const target = selectedId && MUTANT_BY_ID[selectedId] && MUTANT_BY_ID[selectedId].span ? $("#L" + MUTANT_BY_ID[selectedId].span[0]) : null;
+  if (target && !viewFile._noScroll) { const r = target.getBoundingClientRect(); if (r.top < 80 || r.bottom > innerHeight - 200) window.scrollTo({ top: scrollY + r.top - 140 }); }
+
+  function step(dir) {
+    const order = (undetected.length ? undetected : visible).slice().sort((a, b) => ((a.span || [0])[0] - (b.span || [0])[0]) || a.number - b.number);
+    if (!order.length) return;
+    let idx = order.findIndex((m) => m.id === selectedId);
+    idx = idx < 0 ? (dir > 0 ? 0 : order.length - 1) : (idx + dir + order.length) % order.length;
+    go(path, order[idx].id);
+  }
+  viewFile.step = step;
+}
+function mutantTable(list, title) {
+  return (title ? `<h4 style="padding:10px 14px 0;margin:0">${esc(title)}</h4>` : "") + `<table class="grid" style="table-layout:fixed"><colgroup><col style="width:150px"><col style="width:80px"><col style="width:200px"><col></colgroup><tbody>${list.map((m) => `<tr class="mrow" data-id="${esc(m.id)}" style="cursor:pointer">
+    <td class="l" style="width:1%"><span class="pill" style="background:${colorOf(m.status)}">${statusMeta(m.status).emoji} ${esc(statusMeta(m.status).label)}</span></td>
+    <td class="l mono">#${m.number}</td>${m.mutator !== "unknown" ? `<td class="l">${esc(m.mutator)}</td><td class="l wrap">${changeHtml(m, true)}</td>` : `<td class="l mono hint name" colspan="2">${esc(m.id)}</td>`}</tr>`).join("")}</tbody></table>`;
+}
+function go(path, id) {
+  const hash = "#/f/" + encodeURIComponent(path) + (id ? "@" + encodeURIComponent(id) : "");
+  history.replaceState(null, "", hash); route(true);
+}
+function viewNotFound() { app.innerHTML = '<div class="empty">Not found. <a href="#/">Back to all files</a></div>'; }
+
+// ---------------------------------------------------------------- router
+let lastRoute = "";
+function route(keepScroll) {
+  const hash = decodeURIComponent(location.hash.slice(1) || "/");
+  const tabFiles = $("#tab-files"), tabMut = $("#tab-mutants");
+  tabFiles.classList.toggle("active", !hash.startsWith("/mutants"));
+  tabMut.classList.toggle("active", hash.startsWith("/mutants"));
+  const page = hash.split("@")[0];
+  if (page !== lastRoute) { state.q = ""; state.sort = null; state.limit = 0; if (!page.startsWith("/f/")) state.hidden = null; }
+  if (hash.startsWith("/mutants")) viewMutants();
+  else if (hash.startsWith("/f/")) {
+    const rest = hash.slice(3); const at = rest.indexOf("@");
+    viewFile._noScroll = false;
+    viewFile(at < 0 ? rest : rest.slice(0, at), at < 0 ? null : rest.slice(at + 1));
+  } else if (hash.startsWith("/d/")) viewDir(hash.slice(3));
+  else { if (FILES.length === 0) { app.innerHTML = banners() + '<div class="empty">No mutants found in this report.</div>'; } else viewDir(""); }
+  if (page !== lastRoute && !keepScroll) window.scrollTo(0, 0);
+  lastRoute = page;
+}
+window.addEventListener("hashchange", () => { if (!location.hash.startsWith("#/mutants")) state.status = null; route(); });
+
+// ---------------------------------------------------------------- keyboard & theme
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input, select, textarea")) { if (e.key === "Escape") e.target.blur(); return; }
+  if (e.key === "/") { const q = $("#q"); if (q) { e.preventDefault(); q.focus(); } }
+  if (location.hash.startsWith("#/f/")) {
+    if (e.key === "j" || e.key === "n") viewFile.step && viewFile.step(1);
+    if (e.key === "k" || e.key === "p") viewFile.step && viewFile.step(-1);
+    if (e.key === "Escape") { const p = decodeURIComponent(location.hash.slice(4)).split("@")[0]; go(p, null); }
+  }
+});
+function applyTheme(t) { document.documentElement.dataset.theme = t; }
+const saved = store("theme");
+applyTheme(saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+$("#theme").addEventListener("click", () => { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; applyTheme(t); store("theme", t); });
+
+// ---------------------------------------------------------------- header
+$("#title").textContent = DATA.title;
+document.title = `${DATA.title} · ${fmtPct(OVERALL.score)}`;
+$("#meta").textContent = [
+  `Score ${fmtPct(OVERALL.score)}`, `${OVERALL.total} mutants`, `${FILES.length} file${FILES.length === 1 ? "" : "s"}`,
+  DATA.generatedAt ? "generated " + new Date(DATA.generatedAt).toLocaleString() : "",
+].filter(Boolean).join(" · ");
+$("#footer").innerHTML = `Generated by mutmut-dashboard ${esc(DATA.version || "")} from mutmut results`;
+route();
+})();
+</script>
+</body>
+</html>

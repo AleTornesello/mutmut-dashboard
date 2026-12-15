@@ -1,0 +1,193 @@
+{
+    "exit_code_by_key": {
+        "calc.ops.x_add__mutmut_1": 1,
+        "calc.ops.x_clamp__mutmut_1": 1,
+        "calc.ops.x_clamp__mutmut_2": 0,
+        "calc.ops.x_clamp__mutmut_3": 0,
+        "calc.ops.x_clamp__mutmut_4": 0,
+        "calc.ops.x_greet__mutmut_1": 33,
+        "calc.ops.x_greet__mutmut_2": 33,
+        "calc.ops.x_greet__mutmut_3": 33,
+        "calc.ops.x_greet__mutmut_4": 33,
+        "calc.ops.x_greet__mutmut_5": 33,
+        "calc.ops.x_greet__mutmut_6": 33,
+        "calc.ops.x\u01c1Account\u01c1__init____mutmut_1": 1,
+        "calc.ops.x\u01c1Account\u01c1__init____mutmut_2": 1,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_1": 0,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_2": 0,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_3": 0,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_4": 0,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_5": 0,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_6": 0,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_7": 1
+    },
+    "hash_by_function_name": {
+        "x_add": "69377952c761",
+        "x_clamp": "d5332f46cf46",
+        "x_greet": "d8e059c31929",
+        "x\u01c1Account\u01c1__init__": "f200bf38f8a5",
+        "x\u01c1Account\u01c1deposit": "fb8e7b7a8ea9"
+    },
+    "type_check_error_by_key": {},
+    "durations_by_key": {
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_1": 0.055295,
+        "calc.ops.x\u01c1Account\u01c1__init____mutmut_1": 0.063239,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_2": 0.062607,
+        "calc.ops.x\u01c1Account\u01c1__init____mutmut_2": 0.073362,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_4": 0.054096,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_3": 0.063257,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_5": 0.055591,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_6": 0.056254,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_7": 0.048892,
+        "calc.ops.x_clamp__mutmut_1": 0.056507,
+        "calc.ops.x_clamp__mutmut_2": 0.054105,
+        "calc.ops.x_clamp__mutmut_3": 0.055056,
+        "calc.ops.x_clamp__mutmut_4": 0.036534,
+        "calc.ops.x_add__mutmut_1": 0.058789
+    },
+    "estimated_durations_by_key": {
+        "calc.ops.x_greet__mutmut_1": 0,
+        "calc.ops.x_greet__mutmut_2": 0,
+        "calc.ops.x_greet__mutmut_3": 0,
+        "calc.ops.x_greet__mutmut_4": 0,
+        "calc.ops.x_greet__mutmut_5": 0,
+        "calc.ops.x_greet__mutmut_6": 0,
+        "calc.ops.x\u01c1Account\u01c1__init____mutmut_1": 7.855799998424118e-05,
+        "calc.ops.x\u01c1Account\u01c1__init____mutmut_2": 7.855799998424118e-05,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_1": 7.855799998424118e-05,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_2": 7.855799998424118e-05,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_3": 7.855799998424118e-05,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_4": 7.855799998424118e-05,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_5": 7.855799998424118e-05,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_6": 7.855799998424118e-05,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_7": 7.855799998424118e-05,
+        "calc.ops.x_clamp__mutmut_1": 7.959199996321331e-05,
+        "calc.ops.x_clamp__mutmut_2": 7.959199996321331e-05,
+        "calc.ops.x_clamp__mutmut_3": 7.959199996321331e-05,
+        "calc.ops.x_clamp__mutmut_4": 7.959199996321331e-05,
+        "calc.ops.x_add__mutmut_1": 0.0009982110000237299
+    },
+    "source_span_by_key": {
+        "calc.ops.x_add__mutmut_1": [
+            2,
+            11,
+            2,
+            16
+        ],
+        "calc.ops.x_clamp__mutmut_1": [
+            5,
+            16,
+            5,
+            17
+        ],
+        "calc.ops.x_clamp__mutmut_2": [
+            5,
+            22,
+            5,
+            24
+        ],
+        "calc.ops.x_clamp__mutmut_3": [
+            6,
+            8,
+            6,
+            13
+        ],
+        "calc.ops.x_clamp__mutmut_4": [
+            8,
+            8,
+            8,
+            13
+        ],
+        "calc.ops.x_greet__mutmut_1": [
+            14,
+            11,
+            14,
+            33
+        ],
+        "calc.ops.x_greet__mutmut_2": [
+            14,
+            11,
+            14,
+            27
+        ],
+        "calc.ops.x_greet__mutmut_3": [
+            14,
+            11,
+            14,
+            20
+        ],
+        "calc.ops.x_greet__mutmut_4": [
+            14,
+            11,
+            14,
+            20
+        ],
+        "calc.ops.x_greet__mutmut_5": [
+            14,
+            11,
+            14,
+            20
+        ],
+        "calc.ops.x_greet__mutmut_6": [
+            14,
+            30,
+            14,
+            33
+        ],
+        "calc.ops.x\u01c1Account\u01c1__init____mutmut_1": [
+            18,
+            31,
+            18,
+            32
+        ],
+        "calc.ops.x\u01c1Account\u01c1__init____mutmut_2": [
+            19,
+            8,
+            19,
+            30
+        ],
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_1": [
+            22,
+            17,
+            22,
+            22
+        ],
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_2": [
+            22,
+            21,
+            22,
+            22
+        ],
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_3": [
+            23,
+            18,
+            23,
+            35
+        ],
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_4": [
+            23,
+            29,
+            23,
+            34
+        ],
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_5": [
+            23,
+            29,
+            23,
+            34
+        ],
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_6": [
+            24,
+            8,
+            24,
+            30
+        ],
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_7": [
+            24,
+            8,
+            24,
+            30
+        ]
+    },
+    "removed_span_by_key": {}
+}
