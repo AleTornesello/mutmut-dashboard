@@ -1,0 +1,208 @@
+{
+    "exit_code_by_key": {
+        "calc.ops.x_add__mutmut_1": 1,
+        "calc.ops.x_sub__mutmut_1": 33,
+        "calc.ops.x_clamp__mutmut_1": 1,
+        "calc.ops.x_clamp__mutmut_2": 0,
+        "calc.ops.x_clamp__mutmut_3": 0,
+        "calc.ops.x_clamp__mutmut_4": 0,
+        "calc.ops.x_greet__mutmut_1": 1,
+        "calc.ops.x_greet__mutmut_2": 1,
+        "calc.ops.x_greet__mutmut_3": 1,
+        "calc.ops.x_greet__mutmut_4": 1,
+        "calc.ops.x_greet__mutmut_5": 1,
+        "calc.ops.x_greet__mutmut_6": 1,
+        "calc.ops.x\u01c1Account\u01c1__init____mutmut_1": 1,
+        "calc.ops.x\u01c1Account\u01c1__init____mutmut_2": 1,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_1": 0,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_2": 0,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_3": 0,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_4": 0,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_5": 0,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_6": 0,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_7": 1
+    },
+    "hash_by_function_name": {
+        "x_add": "69377952c761",
+        "x_sub": "cdb3f78d08b3",
+        "x_clamp": "d5332f46cf46",
+        "x_greet": "d8e059c31929",
+        "x\u01c1Account\u01c1__init__": "f200bf38f8a5",
+        "x\u01c1Account\u01c1deposit": "fb8e7b7a8ea9"
+    },
+    "type_check_error_by_key": {},
+    "durations_by_key": {
+        "calc.ops.x_greet__mutmut_1": 0.038631,
+        "calc.ops.x_greet__mutmut_3": 0.045587,
+        "calc.ops.x_greet__mutmut_2": 0.049515,
+        "calc.ops.x_greet__mutmut_4": 0.055796,
+        "calc.ops.x\u01c1Account\u01c1__init____mutmut_1": 0.050192,
+        "calc.ops.x_greet__mutmut_5": 0.061348,
+        "calc.ops.x\u01c1Account\u01c1__init____mutmut_2": 0.057673,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_1": 0.045048,
+        "calc.ops.x_greet__mutmut_6": 0.113457,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_2": 0.058397,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_3": 0.056067,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_4": 0.038725,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_5": 0.038945,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_6": 0.056582,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_7": 0.051848,
+        "calc.ops.x_clamp__mutmut_2": 0.041681,
+        "calc.ops.x_clamp__mutmut_1": 0.057513,
+        "calc.ops.x_clamp__mutmut_3": 0.042769,
+        "calc.ops.x_clamp__mutmut_4": 0.039383,
+        "calc.ops.x_add__mutmut_1": 0.038521
+    },
+    "estimated_durations_by_key": {
+        "calc.ops.x_sub__mutmut_1": 0,
+        "calc.ops.x_greet__mutmut_1": 9.207900001229063e-05,
+        "calc.ops.x_greet__mutmut_2": 9.207900001229063e-05,
+        "calc.ops.x_greet__mutmut_3": 9.207900001229063e-05,
+        "calc.ops.x_greet__mutmut_4": 9.207900001229063e-05,
+        "calc.ops.x_greet__mutmut_5": 9.207900001229063e-05,
+        "calc.ops.x_greet__mutmut_6": 9.207900001229063e-05,
+        "calc.ops.x\u01c1Account\u01c1__init____mutmut_1": 0.00010702599999490303,
+        "calc.ops.x\u01c1Account\u01c1__init____mutmut_2": 0.00010702599999490303,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_1": 0.00010702599999490303,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_2": 0.00010702599999490303,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_3": 0.00010702599999490303,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_4": 0.00010702599999490303,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_5": 0.00010702599999490303,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_6": 0.00010702599999490303,
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_7": 0.00010702599999490303,
+        "calc.ops.x_clamp__mutmut_1": 0.0001603999999986172,
+        "calc.ops.x_clamp__mutmut_2": 0.0001603999999986172,
+        "calc.ops.x_clamp__mutmut_3": 0.0001603999999986172,
+        "calc.ops.x_clamp__mutmut_4": 0.0001603999999986172,
+        "calc.ops.x_add__mutmut_1": 0.0009792019999963486
+    },
+    "source_span_by_key": {
+        "calc.ops.x_add__mutmut_1": [
+            2,
+            11,
+            2,
+            16
+        ],
+        "calc.ops.x_sub__mutmut_1": [
+            7,
+            11,
+            7,
+            16
+        ],
+        "calc.ops.x_clamp__mutmut_1": [
+            10,
+            16,
+            10,
+            17
+        ],
+        "calc.ops.x_clamp__mutmut_2": [
+            10,
+            22,
+            10,
+            24
+        ],
+        "calc.ops.x_clamp__mutmut_3": [
+            11,
+            8,
+            11,
+            13
+        ],
+        "calc.ops.x_clamp__mutmut_4": [
+            13,
+            8,
+            13,
+            13
+        ],
+        "calc.ops.x_greet__mutmut_1": [
+            19,
+            11,
+            19,
+            33
+        ],
+        "calc.ops.x_greet__mutmut_2": [
+            19,
+            11,
+            19,
+            27
+        ],
+        "calc.ops.x_greet__mutmut_3": [
+            19,
+            11,
+            19,
+            20
+        ],
+        "calc.ops.x_greet__mutmut_4": [
+            19,
+            11,
+            19,
+            20
+        ],
+        "calc.ops.x_greet__mutmut_5": [
+            19,
+            11,
+            19,
+            20
+        ],
+        "calc.ops.x_greet__mutmut_6": [
+            19,
+            30,
+            19,
+            33
+        ],
+        "calc.ops.x\u01c1Account\u01c1__init____mutmut_1": [
+            23,
+            31,
+            23,
+            32
+        ],
+        "calc.ops.x\u01c1Account\u01c1__init____mutmut_2": [
+            24,
+            8,
+            24,
+            30
+        ],
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_1": [
+            27,
+            17,
+            27,
+            22
+        ],
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_2": [
+            27,
+            21,
+            27,
+            22
+        ],
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_3": [
+            28,
+            18,
+            28,
+            35
+        ],
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_4": [
+            28,
+            29,
+            28,
+            34
+        ],
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_5": [
+            28,
+            29,
+            28,
+            34
+        ],
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_6": [
+            29,
+            8,
+            29,
+            30
+        ],
+        "calc.ops.x\u01c1Account\u01c1deposit__mutmut_7": [
+            29,
+            8,
+            29,
+            30
+        ]
+    },
+    "removed_span_by_key": {}
+}

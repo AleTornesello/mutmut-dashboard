@@ -1,0 +1,279 @@
+name: mutmut dashboard
+description: Turn mutmut results into a Stryker-style HTML report, upload it as an artifact and add a job summary.
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  mutants-dir:
+    description: Directory created by `mutmut run`.
+    default: mutants
+  project-root:
+    description: Directory that holds the original sources (where `mutmut run` was run).
+    default: .
+  results-file:
+    description: Optional text output of `mutmut results` to use instead of the mutants directory.
+    default: ""
+  cicd-stats:
+    description: Optional JSON from `mutmut export-cicd-stats` used for the overall totals.
+    default: ""
+  output-dir:
+    description: Where to write the report.
+    default: mutation-report
+  title:
+    description: Report title.
+    default: Mutation testing report
+  threshold-low:
+    description: Scores below this are shown red.
+    default: "60"
+  threshold-high:
+    description: Scores from this are shown green.
+    default: "80"
+  break-under:
+    description: Fail the step when the mutation score is below this value (empty = never fail). The report is uploaded first.
+    default: ""
+  upload-artifact:
+    description: Upload the report as a workflow artifact.
+    default: "true"
+  artifact-name:
+    description: Name of the uploaded artifact.
+    default: mutation-report
+  retention-days:
+    description: Artifact retention in days (empty = repository default).
+    default: ""
+  job-summary:
+    description: Add a Markdown summary to the job page.
+    default: "true"
+  python-version:
+    description: Python used to run the converter (empty = the runner's python3).
+    default: ""
+  compare:
+    description: >-
+      Compare with the latest report of the baseline branch. The report is taken from the
+      newest artifact named `artifact-name` uploaded by a run on that branch, so run this
+      action on pushes to that branch too. Needs `actions: read`.
+    default: "true"
+  baseline-branch:
+    description: Branch to compare with (empty = the repository's default branch).
+    default: ""
+  baseline-file:
+    description: Use this JSON report (written with --json) as the baseline instead of downloading one.
+    default: ""
+  baseline-label:
+    description: Name of the baseline in the report (empty = "<branch>@<short sha>").
+    default: ""
+  pr-comment:
+    description: >-
+      On pull_request events, post the summary as a PR comment, updated in place on each run.
+      Needs `pull-requests: write` (pull requests from forks get a read-only token: the comment is skipped).
+    default: "true"
+  fail-on-new-survivors:
+    description: Fail when there are undetected mutants that the baseline did not have. The report is uploaded first.
+    default: "false"
+  source-links:
+    description: Link mutants to their line on GitHub in the HTML report and the summary.
+    default: "true"
+  github-token:
+    description: Token used to download the baseline and post the PR comment.
+    default: ${{ github.token }}
+
+outputs:
+  score:
+    description: Mutation score in percent (empty when there is nothing to score).
+    value: ${{ steps.generate.outputs.score }}
+  total:
+    description: Number of mutants.
+    value: ${{ steps.generate.outputs.total }}
+  survived:
+    description: Number of surviving mutants.
+    value: ${{ steps.generate.outputs.survived }}
+  report-path:
+    description: Path of the generated index.html.
+    value: ${{ steps.generate.outputs.report-path }}
+  markdown-path:
+    description: Path of the generated Markdown summary (for PR comments).
+    value: ${{ steps.generate.outputs.markdown-path }}
+  artifact-url:
+    description: URL of the uploaded artifact.
+    value: ${{ steps.upload.outputs.artifact-url }}
+  score-delta:
+    description: Score change in points compared to the baseline (empty without a baseline).
+    value: ${{ steps.generate.outputs.score-delta }}
+  new-undetected:
+    description: Number of undetected mutants the baseline did not have (empty without a baseline).
+    value: ${{ steps.generate.outputs.new-undetected }}
+  fixed:
+    description: Number of mutants undetected in the baseline that are now killed or gone.
+    value: ${{ steps.generate.outputs.fixed }}
+  baseline-label:
+    description: The baseline that was compared with (empty when none was found).
+    value: ${{ steps.generate.outputs.baseline-label }}
+
+runs:
+  using: composite
+  steps:
+    - if: inputs.python-version != ''
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install mutmut-dashboard
+      shell: bash
+      run: python3 -m pip install --quiet --disable-pip-version-check "$GITHUB_ACTION_PATH"
+
+    - name: Fetch the baseline report
+      id: baseline
+      if: inputs.compare == 'true' && inputs.baseline-file == ''
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        MD_NAME: ${{ inputs.artifact-name }}
+        MD_BRANCH: ${{ inputs.baseline-branch || github.event.repository.default_branch }}
+      run: |
+        set +e
+        dest="$RUNNER_TEMP/mutmut-dashboard-baseline"
+        rm -rf "$dest" && mkdir -p "$dest"
+        if ! list=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/artifacts" -f name="$MD_NAME" -f per_page=100 2>&1); then
+          echo "::warning title=mutmut-dashboard::Could not list artifacts to find the $MD_BRANCH baseline (does the job have 'actions: read'?): $list"
+          exit 0
+        fi
+        found=$(jq -r --arg b "$MD_BRANCH" --arg run "$GITHUB_RUN_ID" '
+          [.artifacts[] | select(.expired | not)
+           | select(.workflow_run.head_branch == $b)
+           | select(.workflow_run.head_repository_id == .workflow_run.repository_id)
+           | select((.workflow_run.id | tostring) != $run)]
+          | sort_by(.created_at) | last
+          | if . == null then "" else "\(.id) \(.workflow_run.head_sha)" end' <<<"$list")
+        if [ -z "$found" ]; then
+          echo "::notice title=mutmut-dashboard::No '$MD_NAME' artifact from branch $MD_BRANCH yet: nothing to compare with."
+          exit 0
+        fi
+        read -r id sha <<<"$found"
+        if ! gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$dest/baseline.zip" \
+           || ! unzip -q -o "$dest/baseline.zip" -d "$dest" || [ ! -f "$dest/report.json" ]; then
+          echo "::warning title=mutmut-dashboard::Could not download report.json from artifact $id of $MD_BRANCH."
+          exit 0
+        fi
+        echo "file=$dest/report.json" >> "$GITHUB_OUTPUT"
+        echo "label=$MD_BRANCH@${sha:0:7}" >> "$GITHUB_OUTPUT"
+        echo "Comparing with $MD_BRANCH@${sha:0:7} (artifact $id)"
+
+    - name: Generate report
+      id: generate
+      shell: bash
+      env:
+        MD_MUTANTS_DIR: ${{ inputs.mutants-dir }}
+        MD_PROJECT_ROOT: ${{ inputs.project-root }}
+        MD_RESULTS: ${{ inputs.results-file }}
+        MD_CICD: ${{ inputs.cicd-stats }}
+        MD_OUT: ${{ inputs.output-dir }}
+        MD_TITLE: ${{ inputs.title }}
+        MD_LOW: ${{ inputs.threshold-low }}
+        MD_HIGH: ${{ inputs.threshold-high }}
+        MD_SUMMARY: ${{ inputs.job-summary }}
+        MD_BASELINE: ${{ inputs.baseline-file || steps.baseline.outputs.file }}
+        MD_BASELINE_LABEL: ${{ inputs.baseline-label || steps.baseline.outputs.label || 'baseline' }}
+        MD_LINKS: ${{ inputs.source-links }}
+        MD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      run: |
+        args=(--mutants-dir "$MD_MUTANTS_DIR" --project-root "$MD_PROJECT_ROOT"
+              -o "$MD_OUT/index.html" --json "$MD_OUT/report.json"
+              --stryker-json "$MD_OUT/mutation-testing-report.json" --markdown "$MD_OUT/summary.md"
+              --title "$MD_TITLE" --threshold-low "$MD_LOW" --threshold-high "$MD_HIGH")
+        [ -n "$MD_RESULTS" ] && args+=(--results "$MD_RESULTS")
+        [ -n "$MD_CICD" ] && args+=(--cicd-stats "$MD_CICD")
+        if [ -n "$MD_BASELINE" ]; then args+=(--baseline "$MD_BASELINE" --baseline-label "$MD_BASELINE_LABEL"); fi
+        if [ "$MD_LINKS" = "true" ]; then
+          # Paths in the report are relative to project-root: make them relative to the repository.
+          root="${MD_PROJECT_ROOT#"$GITHUB_WORKSPACE"}"; root="${root#/}"; root="${root#./}"; root="${root%/}"
+          if [ "$root" = "." ]; then root=""; fi
+          if [ -n "$root" ]; then root="$root/"; fi
+          args+=(--source-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$MD_SHA/${root}{path}#L{line}")
+        fi
+        python3 -m mutmut_dashboard "${args[@]}"
+        python3 - "$MD_OUT/report.json" >> "$GITHUB_OUTPUT" <<'PY'
+        import json, sys
+        data = json.load(open(sys.argv[1]))
+        s, c = data["summary"], data.get("comparison")
+        print(f"score={'' if s['score'] is None else s['score']}")
+        print(f"total={s['total']}")
+        print(f"survived={s['byStatus'].get('survived', 0)}")
+        if c:
+            print(f"score-delta={'' if c['scoreDelta'] is None else c['scoreDelta']}")
+            print(f"new-undetected={len(c['newUndetected'])}")
+            print(f"fixed={len(c['fixed'])}")
+            print(f"baseline-label={c['label']}")
+        PY
+        echo "report-path=$MD_OUT/index.html" >> "$GITHUB_OUTPUT"
+        echo "markdown-path=$MD_OUT/summary.md" >> "$GITHUB_OUTPUT"
+        if [ "$MD_SUMMARY" = "true" ]; then cat "$MD_OUT/summary.md" >> "$GITHUB_STEP_SUMMARY"; fi
+
+    - name: Upload report
+      id: upload
+      if: inputs.upload-artifact == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ inputs.output-dir }}
+        retention-days: ${{ inputs.retention-days || 0 }}
+
+    - name: Link the report in the job summary
+      if: inputs.upload-artifact == 'true' && inputs.job-summary == 'true'
+      shell: bash
+      env:
+        URL: ${{ steps.upload.outputs.artifact-url }}
+      run: printf '\n📦 [Download the full HTML report](%s) (open `index.html`)\n' "$URL" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Comment on the pull request
+      if: >-
+        inputs.pr-comment == 'true'
+        && (github.event_name == 'pull_request' || github.event_name == 'pull_request_target')
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR: ${{ github.event.pull_request.number }}
+        MD: ${{ steps.generate.outputs.markdown-path }}
+        URL: ${{ steps.upload.outputs.artifact-url }}
+        MD_NAME: ${{ inputs.artifact-name }}
+      run: |
+        set +e
+        # One comment per report (artifact name), updated on every run.
+        marker="<!-- mutmut-dashboard:${MD_NAME//[^A-Za-z0-9._-]/_} -->"
+        body="$RUNNER_TEMP/mutmut-dashboard-comment.md"
+        {
+          echo "$marker"
+          cat "$MD"
+          if [ -n "$URL" ]; then printf '\n📦 [Full HTML report](%s) (download and open `index.html`)\n' "$URL"; fi
+        } > "$body"
+        id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --paginate \
+               --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n 1)
+        if [ -n "$id" ]; then
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F "body=@$body" > /dev/null
+        else
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F "body=@$body" > /dev/null
+        fi
+        if [ $? -ne 0 ]; then
+          echo "::warning title=mutmut-dashboard::Could not post the PR comment (the job needs 'pull-requests: write'; pull requests from forks only get a read-only token)."
+        fi
+
+    - name: Check for new undetected mutants
+      if: inputs.fail-on-new-survivors == 'true'
+      shell: bash
+      env:
+        NEW: ${{ steps.generate.outputs.new-undetected }}
+        LABEL: ${{ steps.generate.outputs.baseline-label }}
+      run: |
+        if [ -z "$NEW" ]; then echo "No baseline: skipped."; exit 0; fi
+        echo "$NEW new undetected mutant(s) compared to $LABEL"
+        [ "$NEW" -eq 0 ]
+
+    - name: Check mutation score
+      if: inputs.break-under != ''
+      shell: bash
+      env:
+        SCORE: ${{ steps.generate.outputs.score }}
+        MIN: ${{ inputs.break-under }}
+      run: |
+        python3 -c "import os,sys; s=os.environ['SCORE']; m=float(os.environ['MIN']);
+        ok = s != '' and float(s) >= m
+        print(f'Mutation score {s or \"n/a\"}% (minimum {m}%)'); sys.exit(0 if ok else 1)"
