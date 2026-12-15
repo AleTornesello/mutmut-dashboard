@@ -15,7 +15,9 @@ In this article we will cover:
 1. What mutation testing is, briefly
 2. Why it matters more now that AI writes code and tests
 3. What **mutmut** is and how to set it up in a Python project
-4. How to turn mutmut's results into an interactive report, a PR comment and a CI gate with **mutmut-dashboard**
+4. How to turn mutmut's results into an interactive report, a PR comment and a CI gate with **[mutmut-dashboard](https://github.com/AleTornesello/mutmut-dashboard)**
+
+> 🔗 **Project:** [github.com/AleTornesello/mutmut-dashboard](https://github.com/AleTornesello/mutmut-dashboard)
 
 ---
 
@@ -262,6 +264,8 @@ Features:
 
 ### Installing it
 
+The source code, documentation and issue tracker are on GitHub: **[github.com/AleTornesello/mutmut-dashboard](https://github.com/AleTornesello/mutmut-dashboard)**.
+
 ```bash
 pip install git+https://github.com/AleTornesello/mutmut-dashboard
 ```
@@ -335,7 +339,7 @@ My recommendation, especially for codebases with a lot of AI-written code: **sta
 
 ### GitHub Actions: report, comparison and PR comment
 
-mutmut-dashboard is also a GitHub Action. It builds the report, uploads it as an artifact, writes a job summary, compares with your default branch and posts the summary as a PR comment, which it updates on every push:
+[mutmut-dashboard](https://github.com/AleTornesello/mutmut-dashboard) is also a GitHub Action. It builds the report, uploads it as an artifact, writes a job summary, compares with your default branch and posts the summary as a PR comment, which it updates on every push:
 
 ```yaml
 name: Mutation testing
@@ -409,6 +413,12 @@ mutmut-dashboard --open
 ```
 
 The first report usually finds a few gaps you didn't know about.
+
+🔗 **Links**
+
+- mutmut-dashboard: [github.com/AleTornesello/mutmut-dashboard](https://github.com/AleTornesello/mutmut-dashboard)
+- mutmut: [github.com/boxed/mutmut](https://github.com/boxed/mutmut)
+- Complete example workflow: [mutation-report.yml](https://github.com/AleTornesello/mutmut-dashboard/blob/main/.github/workflows/mutation-report.yml)
 
 ---
 
