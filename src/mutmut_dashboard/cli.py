@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import __version__
+from .compare import compare, load_baseline
 from .loader import load_cicd_stats, load_mutants_dir, load_results_text
 from .model import Report
 from .render import render_html, render_json, render_markdown, render_stryker_json
@@ -55,6 +56,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="JSON from `mutmut export-cicd-stats`, used for the overall totals",
     )
 
+    cmp = p.add_argument_group("comparison with a baseline (e.g. the main branch)")
+    cmp.add_argument(
+        "--baseline",
+        type=Path,
+        metavar="FILE",
+        help="JSON report of an earlier run (written with --json) to compare with; "
+        "a missing file only prints a warning",
+    )
+    cmp.add_argument(
+        "--baseline-label",
+        default="baseline",
+        metavar="TEXT",
+        help="name of the baseline shown in the report, e.g. 'main@1a2b3c4' (default: baseline)",
+    )
+
     out = p.add_argument_group("output")
     out.add_argument(
         "-o",
@@ -76,6 +92,17 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="FILE",
         help="also write a Markdown summary (e.g. $GITHUB_STEP_SUMMARY or a PR comment)",
     )
+    out.add_argument(
+        "--source-url",
+        metavar="TEMPLATE",
+        help="link source lines to a code host, e.g. "
+        "'https://github.com/o/r/blob/<sha>/{path}#L{line}'",
+    )
+    out.add_argument(
+        "--report-url",
+        metavar="URL",
+        help="link to the full report added at the end of the Markdown summary",
+    )
     out.add_argument("--no-html", action="store_true", help="do not write the HTML report")
     out.add_argument("--title", default="Mutation testing report", help="report title")
     out.add_argument("--open", action="store_true", help="open the HTML report in a browser")
@@ -88,6 +115,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         metavar="SCORE",
         help="exit with status 1 when the mutation score is below SCORE",
+    )
+    q.add_argument(
+        "--fail-on-new-survivors",
+        action="store_true",
+        help="exit with status 1 when there are undetected mutants that the baseline did not have",
     )
 
     p.add_argument("-q", "--quiet", action="store_true", help="only print errors")
@@ -131,6 +163,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_INPUT_ERROR
     report.title = args.title
+    report.source_url = args.source_url
+    if args.baseline is not None:
+        if args.baseline.is_file():
+            try:
+                report.comparison = compare(report, load_baseline(args.baseline), args.baseline_label)
+            except (OSError, ValueError, KeyError) as exc:
+                report.warnings.append(f"baseline ignored: {exc}")
+        else:
+            report.warnings.append(f"baseline {args.baseline} not found: nothing to compare with")
     report.generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     for w in report.warnings:
@@ -147,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
         _write(args.stryker_json, render_stryker_json(report, thresholds))
         written.append(args.stryker_json)
     if args.markdown:
-        _write(args.markdown, render_markdown(report, thresholds))
+        _write(args.markdown, render_markdown(report, thresholds, report_url=args.report_url))
         written.append(args.markdown)
 
     counts = report.counts
@@ -156,6 +197,14 @@ def main(argv: list[str] | None = None) -> int:
         score_text = f"{score:.2f}%" if score is not None else "n/a"
         parts = ", ".join(f"{n} {s}" for s, n in sorted(counts.by_status.items(), key=lambda kv: -kv[1]))
         print(f"Mutation score: {score_text} ({counts.total} mutants: {parts or 'none'})")
+        comp = report.comparison
+        if comp is not None:
+            delta = comp.score_delta(score)
+            print(
+                f"Compared to {comp.label}: "
+                + (f"score {delta:+.2f} points, " if delta is not None else "")
+                + f"{len(comp.new_undetected)} new undetected, {len(comp.fixed)} fixed"
+            )
         for path in written:
             print(f"Wrote {path}")
 
@@ -167,6 +216,10 @@ def main(argv: list[str] | None = None) -> int:
             f"error: mutation score {score if score is not None else 'n/a'} is below --break-under {args.break_under}",
             file=sys.stderr,
         )
+        return EXIT_BELOW_THRESHOLD
+    if args.fail_on_new_survivors and report.comparison and report.comparison.new_undetected:
+        n = len(report.comparison.new_undetected)
+        print(f"error: {n} new undetected mutant{'s' if n != 1 else ''} compared to {report.comparison.label}", file=sys.stderr)
         return EXIT_BELOW_THRESHOLD
     return EXIT_OK
 

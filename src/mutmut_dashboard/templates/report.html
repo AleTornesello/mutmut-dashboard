@@ -127,6 +127,15 @@ pre.diff .h { color: var(--muted); }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.show { opacity: .92; }
 .fnlist h4 { margin: 0; padding: 10px 14px 4px; font-size: 13px; }
+.newtag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .03em; padding: 0 5px; border-radius: 4px; background: var(--accent); color: #fff; vertical-align: 1px; }
+.mb.new { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+.delta { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.delta.up { color: var(--score-good); } .delta.down { color: var(--score-bad); } .delta.flat { color: var(--muted); }
+.compare { display: flex; flex-wrap: wrap; gap: 10px 26px; align-items: center; padding: 12px 18px; margin-bottom: 16px; }
+.compare .big { font-size: 18px; font-weight: 700; }
+.compare a.stat { color: inherit; }
+.compare details { flex-basis: 100%; }
+.compare summary { cursor: pointer; color: var(--muted); }
 footer { color: var(--muted); font-size: 12px; text-align: center; padding: 20px; }
 </style>
 </head>
@@ -210,6 +219,15 @@ function scoreColor(score) {
   return score >= TH.high ? "var(--score-good)" : score >= TH.low ? "var(--score-warn)" : "var(--score-bad)";
 }
 const fmtPct = (s) => (s == null ? "–" : (Math.round(s * 10) / 10).toFixed(1) + "%");
+function deltaHtml(d, suffix = "") {
+  if (d == null) return "";
+  if (Math.abs(d) < 0.05) return `<span class="delta flat">±0${suffix}</span>`;
+  return `<span class="delta ${d > 0 ? "up" : "down"}">${d > 0 ? "▲ +" : "▼ "}${(Math.round(d * 10) / 10).toFixed(1)}${suffix}</span>`;
+}
+function srcUrl(path, line) {
+  if (!DATA.sourceUrl || !line) return null;
+  return DATA.sourceUrl.replace("{path}", path).replace("{line}", String(line));
+}
 const fmtDur = (d) => (d == null ? "–" : d < 1 ? Math.round(d * 1000) + " ms" : d.toFixed(2) + " s");
 
 // ---------------------------------------------------------------- data prep
@@ -224,6 +242,8 @@ const OVERALL = finish(Object.assign({}, DATA.summary, { byStatus: Object.assign
 // "results" input without killed mutants: per-file scores would be misleading.
 const PARTIAL = DATA.sourceKind === "results" && !(LISTED.byStatus["killed"] > 0);
 const MUTATORS = [...new Set(ALL_MUTANTS.map((m) => m.mutator))].sort();
+const CMP = DATA.comparison;
+const NEW_COUNT = ALL_MUTANTS.filter((m) => m.isNew).length;
 const RICH = ALL_MUTANTS.some((m) => m.mutator !== "unknown");
 
 // Directory tree
@@ -375,6 +395,21 @@ function banners() {
 const app = $("#app");
 let state = { status: null, q: "", mutator: "", sort: null };
 
+function compareBlock() {
+  if (!CMP) return "";
+  const fixed = CMP.fixed || [];
+  const fixedRows = fixed.slice(0, 200).map((f) => `<tr><td class="l name mono">${esc(f.path)}${f.line ? ":" + f.line : ""}</td><td class="l mono">${esc(f.function)}</td>
+    <td class="l wrap">${changeHtml(f, true)}</td><td class="l">${esc(f.statusBefore)} → <b>${esc(f.now)}</b></td></tr>`).join("");
+  return `<div class="card compare">
+    <div><span class="hint">Compared to</span> <b class="mono">${esc(CMP.label)}</b></div>
+    <div><span class="hint">Score</span> <span class="big">${fmtPct(CMP.baselineScore)} → ${fmtPct(OVERALL.score)}</span> ${deltaHtml(CMP.scoreDelta)}</div>
+    <div><a class="stat" href="#/mutants" data-new><span class="hint">New undetected</span> <span class="big" style="color:${NEW_COUNT ? "var(--survived)" : "var(--killed)"}">${NEW_COUNT}</span></a></div>
+    <div><span class="hint">Fixed</span> <span class="big" style="color:var(--killed)">${fixed.length}</span></div>
+    <div><span class="hint">Mutants</span> <span class="big">${CMP.baselineTotal} → ${OVERALL.total}</span></div>
+    ${fixed.length ? `<details><summary>Show mutants fixed since ${esc(CMP.label)}</summary><table class="grid" style="margin-top:8px"><tbody>${fixedRows}</tbody></table></details>` : ""}
+  </div>`;
+}
+
 function viewDir(path) {
   const dir = findDir(path);
   if (!dir) return viewNotFound();
@@ -389,7 +424,7 @@ function viewDir(path) {
   const q = state.q.toLowerCase();
   const visible = rows.filter((r) => !q || r.label.toLowerCase().includes(q));
   const allFilesMatching = q ? FILES.filter((f) => f.path.toLowerCase().includes(q) && !(f.path.startsWith(path ? path + "/" : "") && visible.some((r) => r.href === "#/f/" + encodeURIComponent(f.path)))) : [];
-  app.innerHTML = crumbs(path) + banners() + summaryBlock(c, { hideScore: PARTIAL && !!path }) +
+  app.innerHTML = crumbs(path) + banners() + (path ? "" : compareBlock()) + summaryBlock(c, { hideScore: PARTIAL && !!path }) +
     `<div class="card"><div class="toolbar"><input type="search" id="q" placeholder="Filter files…  ( / )" value="${esc(state.q)}">
       <span class="spacer"></span><span class="hint">${FILES.length} file${FILES.length === 1 ? "" : "s"} · thresholds ${TH.low}% / ${TH.high}%</span></div>
      <table class="grid"><thead><tr>
@@ -398,13 +433,21 @@ function viewDir(path) {
        <th data-sort="timeout">⏰ Timeout</th><th>Other</th><th data-sort="total">Total</th></tr></thead><tbody>
      ${visible.concat(allFilesMatching.map((f) => ({ kind: "file", label: f.path, href: "#/f/" + encodeURIComponent(f.path), c: f.counts }))).map((r) => `<tr>
        <td class="name">${r.kind === "dir" ? "📁" : "📄"} <a href="${r.href}">${esc(r.label)}</a></td>
-       <td>${scoreCell(r.c, PARTIAL)}</td>${PARTIAL ? '<td class="num zero">–</td>' : numCell(r.c.byStatus.killed)}${numCell(r.c.byStatus.survived)}${numCell(r.c.byStatus["no tests"])}${numCell(r.c.byStatus.timeout)}${numCell(other(r.c))}<td class="num">${r.c.total}</td></tr>`).join("")}
+       <td>${scoreCell(r.c, PARTIAL)}${r.kind === "file" && CMP && !PARTIAL ? fileDelta(r) : ""}</td>${PARTIAL ? '<td class="num zero">–</td>' : numCell(r.c.byStatus.killed)}${numCell(r.c.byStatus.survived)}${numCell(r.c.byStatus["no tests"])}${numCell(r.c.byStatus.timeout)}${numCell(other(r.c))}<td class="num">${r.c.total}</td></tr>`).join("")}
      </tbody></table>${visible.length || allFilesMatching.length ? "" : '<div class="empty">No files match.</div>'}</div>`;
   bindSearch(() => viewDir(path));
+  app.querySelectorAll("[data-new]").forEach((a) => a.addEventListener("click", () => { state.onlyNew = true; state.status = null; }));
   app.querySelectorAll("th[data-sort]").forEach((th) => th.addEventListener("click", () => { state.sort = th.dataset.sort; viewDir(path); }));
   bindTiles();
 }
 
+function fileDelta(r) {
+  const path = decodeURIComponent(r.href.slice(4));
+  const before = CMP.fileScores ? CMP.fileScores[path] : undefined;
+  if (before === undefined) return '<div class="delta flat" style="text-align:right">new file</div>';
+  if (before == null || r.c.score == null) return "";
+  return `<div style="text-align:right">${deltaHtml(r.c.score - before)}</div>`;
+}
 function bindSearch(rerender) {
   const q = $("#q");
   if (!q) return;
@@ -421,7 +464,7 @@ function viewMutants() {
   const active = state.status ? new Set([state.status]) : null;
   const q = state.q.toLowerCase();
   const list = ALL_MUTANTS.filter((m) =>
-    (!active || active.has(m.status)) && (!state.mutator || m.mutator === state.mutator) &&
+    (!active || active.has(m.status)) && (!state.onlyNew || m.isNew) && (!state.mutator || m.mutator === state.mutator) &&
     (!q || (m.id + " " + m.file.path + " " + m.function + " " + (m.original || "") + " " + (m.replacement || "")).toLowerCase().includes(q)));
   list.sort((a, b) => sev(a.status) - sev(b.status) || a.file.path.localeCompare(b.file.path) || ((a.span || [0])[0] - (b.span || [0])[0]) || a.number - b.number);
   const limit = state.limit || 300;
@@ -429,6 +472,7 @@ function viewMutants() {
     `<span class="chip${active && !active.has(s.key) ? " off" : ""}" data-status="${esc(s.key)}"><span class="dot" style="background:${colorOf(s.key)}"></span>${esc(s.label)} <span class="c">${LISTED.byStatus[s.key]}</span></span>`).join("");
   app.innerHTML = banners() + `<div class="card"><div class="toolbar">
       <span class="chip${active ? " off" : ""}" data-status="">All <span class="c">${ALL_MUTANTS.length}</span></span>${chips}
+      ${CMP ? `<span class="chip${state.onlyNew ? "" : " off"}" id="only-new" title="Undetected mutants that ${esc(CMP.label)} did not have"><span class="newtag">NEW</span> since ${esc(CMP.label)} <span class="c">${NEW_COUNT}</span></span>` : ""}
       <span class="spacer"></span>
       ${MUTATORS.length > 1 ? `<select id="mutator"><option value="">All mutators</option>${MUTATORS.map((m) => `<option${m === state.mutator ? " selected" : ""}>${esc(m)}</option>`).join("")}</select>` : ""}
       <input type="search" id="q" placeholder="Search id, file, function, code…  ( / )" value="${esc(state.q)}"></div>
@@ -436,12 +480,13 @@ function viewMutants() {
     ${list.slice(0, limit).map((m) => `<tr>
       <td class="l"><span class="pill" style="background:${colorOf(m.status)}">${statusMeta(m.status).emoji} ${esc(statusMeta(m.status).label)}</span></td>
       <td class="l name"><a href="#/f/${encodeURIComponent(m.file.path)}@${encodeURIComponent(m.id)}">${esc(m.file.path)}${m.span ? ":" + m.span[0] : ""}</a></td>
-      <td class="l mono">${esc(m.function)} <span class="hint">#${m.number}</span></td>
+      <td class="l mono">${esc(m.function)} <span class="hint">#${m.number}</span>${m.isNew ? ' <span class="newtag">NEW</span>' : ""}</td>
       ${RICH ? `<td class="l">${esc(m.mutator)}</td><td class="l wrap">${changeHtml(m, true)}</td><td class="num">${fmtDur(m.duration)}</td>` : ""}</tr>`).join("")}
     </tbody></table>
     ${list.length > limit ? `<div class="empty"><button class="icon-btn" id="more">Show ${Math.min(list.length - limit, 300)} more (${list.length - limit} hidden)</button></div>` : ""}
     ${list.length ? "" : '<div class="empty">No mutants match these filters. 🎉</div>'}</div>`;
   app.querySelectorAll(".chip[data-status]").forEach((c) => c.addEventListener("click", () => { state.status = c.dataset.status || null; state.limit = 0; viewMutants(); }));
+  const onlyNew = $("#only-new"); if (onlyNew) onlyNew.addEventListener("click", () => { state.onlyNew = !state.onlyNew; viewMutants(); });
   const sel = $("#mutator"); if (sel) sel.addEventListener("change", () => { state.mutator = sel.value; viewMutants(); });
   const more = $("#more"); if (more) more.addEventListener("click", () => { state.limit = limit + 300; viewMutants(); });
   bindSearch(viewMutants);
@@ -468,6 +513,7 @@ function detailHtml(m) {
   }[m.status];
   return `<div class="inner">
     <h3><span class="pill" style="background:${colorOf(m.status)}">${st.emoji} ${esc(st.label)}</span>
+      ${m.isNew ? `<span class="newtag" title="Not undetected in ${esc(CMP.label)}">NEW since ${esc(CMP.label)}</span>` : ""}
       <span class="mono">${esc(m.function)}</span><span class="hint">mutant #${m.number} · ${esc(m.mutator)}</span>
       <span class="spacer"></span>
       <button class="icon-btn" data-nav="-1" title="Previous undetected (k)">↑</button><button class="icon-btn" data-nav="1" title="Next undetected (j)">↓</button>
@@ -487,6 +533,7 @@ function detailHtml(m) {
       <button class="cmd mono" data-copy="mutmut show ${esc(m.id)}">⧉ mutmut show</button>
       <button class="cmd mono" data-copy="mutmut apply ${esc(m.id)}">⧉ mutmut apply</button>
       <button class="cmd mono" data-copy="mutmut run &quot;${esc(m.id)}&quot;">⧉ mutmut run (retest)</button>
+      ${srcUrl(m.file.path, m.span && m.span[0]) ? `<a class="cmd" href="${esc(srcUrl(m.file.path, m.span[0]))}" target="_blank" rel="noopener">↗ view source</a>` : ""}
       <button class="cmd mono" data-copy="${esc(location.href.split("#")[0])}#/f/${encodeURIComponent(m.file.path)}@${encodeURIComponent(m.id)}">⧉ link</button>
     </div></div>`;
 }
@@ -521,7 +568,7 @@ function viewFile(path, selectedId) {
       ms.sort((a, b) => sev(a.status) - sev(b.status) || a.number - b.number);
       const worst = ms.length ? ms[0].status : null;
       const badges = ms.length ? `<span class="badges">${ms.map((m) =>
-        `<button class="mb${selVisible === m ? " sel" : ""}" data-id="${esc(m.id)}" title="${esc(statusMeta(m.status).label)} · ${esc(m.mutator)} · ${esc(m.function)} #${m.number}" style="background:${colorOf(m.status)}">${statusMeta(m.status).emoji}</button>`).join("")}</span>` : "";
+        `<button class="mb${selVisible === m ? " sel" : ""}${m.isNew ? " new" : ""}" data-id="${esc(m.id)}" title="${m.isNew ? "NEW · " : ""}${esc(statusMeta(m.status).label)} · ${esc(m.mutator)} · ${esc(m.function)} #${m.number}" style="background:${colorOf(m.status)}">${statusMeta(m.status).emoji}</button>`).join("")}</span>` : "";
       rows += `<tr class="line${ms.length ? " has" : ""}" id="L${ln}"><td class="ln"${worst ? ` style="border-right-color:${colorOf(worst)}" data-first="${esc(ms[0].id)}"` : ""}>${ln}</td><td class="src">${renderLine(text, toks[i] || [], marksFor(ln))}${badges}</td></tr>`;
       if (ln === detailLine) rows += `<tr class="detail"><td colspan="2">${detailHtml(selVisible)}</td></tr>`;
     });
@@ -591,7 +638,7 @@ function route(keepScroll) {
   if (page !== lastRoute && !keepScroll) window.scrollTo(0, 0);
   lastRoute = page;
 }
-window.addEventListener("hashchange", () => { if (!location.hash.startsWith("#/mutants")) state.status = null; route(); });
+window.addEventListener("hashchange", () => { if (!location.hash.startsWith("#/mutants")) { state.status = null; state.onlyNew = false; } route(); });
 
 // ---------------------------------------------------------------- keyboard & theme
 document.addEventListener("keydown", (e) => {
@@ -612,7 +659,8 @@ $("#theme").addEventListener("click", () => { const t = document.documentElement
 $("#title").textContent = DATA.title;
 document.title = `${DATA.title} · ${fmtPct(OVERALL.score)}`;
 $("#meta").textContent = [
-  `Score ${fmtPct(OVERALL.score)}`, `${OVERALL.total} mutants`, `${FILES.length} file${FILES.length === 1 ? "" : "s"}`,
+  `Score ${fmtPct(OVERALL.score)}` + (CMP && CMP.scoreDelta != null ? ` (${CMP.scoreDelta >= 0 ? "+" : ""}${CMP.scoreDelta.toFixed(1)} vs ${CMP.label})` : ""),
+  CMP ? `${NEW_COUNT} new undetected` : "", `${OVERALL.total} mutants`, `${FILES.length} file${FILES.length === 1 ? "" : "s"}`,
   DATA.generatedAt ? "generated " + new Date(DATA.generatedAt).toLocaleString() : "",
 ].filter(Boolean).join(" · ");
 $("#footer").innerHTML = `Generated by mutmut-dashboard ${esc(DATA.version || "")} from mutmut results`;

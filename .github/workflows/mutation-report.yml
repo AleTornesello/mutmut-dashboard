@@ -11,6 +11,8 @@ on:
 
 permissions:
   contents: read
+  actions: read          # download the main-branch report to compare with
+  pull-requests: write   # post the PR comment
 
 jobs:
   mutmut:
@@ -44,7 +46,12 @@ jobs:
           output-dir: mutation-report
           title: Calculator mutation report
           artifact-name: mutation-report
-          # break-under: "70"   # fail the job below this score
+          # break-under: "70"            # fail the job below this score
+          # fail-on-new-survivors: "true" # fail when a PR adds undetected mutants
 
       - name: Print the score
-        run: echo "Mutation score ${{ steps.report.outputs.score }}% (${{ steps.report.outputs.survived }} survived)"
+        env:
+          SCORE: ${{ steps.report.outputs.score }}
+          DELTA: ${{ steps.report.outputs.score-delta }}
+          NEW: ${{ steps.report.outputs.new-undetected }}
+        run: echo "Mutation score ${SCORE}% (change ${DELTA:-n/a}, ${NEW:-n/a} new undetected)"

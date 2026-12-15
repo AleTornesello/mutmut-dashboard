@@ -1,0 +1,49 @@
+{
+    "tests_by_mangled_function_name": {
+        "calc.ops.x_add": [
+            "tests/test_ops.py::test_add"
+        ],
+        "calc.ops.x_clamp": [
+            "tests/test_ops.py::test_clamp"
+        ],
+        "calc.ops.x\u01c1Account\u01c1__init__": [
+            "tests/test_ops.py::test_acc"
+        ],
+        "calc.ops.x\u01c1Account\u01c1deposit": [
+            "tests/test_ops.py::test_acc"
+        ],
+        "calc.ops.x_greet": [
+            "tests/test_ops.py::test_greet"
+        ]
+    },
+    "duration_by_test": {
+        "tests/test_ops.py::test_add": 0.0009792019999963486,
+        "tests/test_ops.py::test_clamp": 0.0001603999999986172,
+        "tests/test_ops.py::test_acc": 0.00010702599999490303,
+        "tests/test_ops.py::test_greet": 9.207900001229063e-05
+    },
+    "stats_time": 0.24110110099999993,
+    "function_hashes": {
+        "calc.ops.x_add": "69377952c761",
+        "calc.ops.x_sub": "cdb3f78d08b3",
+        "calc.ops.x_clamp": "d5332f46cf46",
+        "calc.ops.x_greet": "d8e059c31929",
+        "calc.ops.x\u01c1Account\u01c1__init__": "f200bf38f8a5",
+        "calc.ops.x\u01c1Account\u01c1deposit": "fb8e7b7a8ea9"
+    },
+    "function_dependencies": {},
+    "config_fingerprint": {
+        "test_execution": "2e38e77b22c3",
+        "test_selection": "2e38e77b22c3",
+        "timeout": "d3052321fdc3",
+        "type_check": "2e38e77b22c3",
+        "mutant_generation": "2e38e77b22c3"
+    },
+    "watched_file_hashes": {
+        "pyproject.toml": "028a4c27f339"
+    },
+    "git_commit": null,
+    "test_file_hashes": {
+        "tests/test_ops.py": "30e8b492a8bd"
+    }
+}

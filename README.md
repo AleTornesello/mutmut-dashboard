@@ -13,7 +13,9 @@ interactive HTML report, in the spirit of the [Stryker](https://stryker-mutator.
 * **Extras**: dark mode, keyboard navigation (`j`/`k` next/previous undetected mutant, `/` search, `Esc` close), and deep links to a mutant.
 * **Other outputs**: JSON, a [mutation-testing-report-schema](https://github.com/stryker-mutator/mutation-testing-elements/tree/master/packages/report-schema)
   file (works with Stryker's tooling and dashboard) and a Markdown summary for GitHub job summaries or PR comments.
-* **Quality gate**: `--break-under 70` fails CI when the score drops below 70%.
+* **Comparison with the main branch**: score change, *new* undetected mutants and fixed ones, tracked even when line numbers shift.
+* **PR comment**: the summary is posted on the pull request and updated in place on every push, with links to the mutated lines.
+* **Quality gates**: `--break-under 70` fails CI when the score drops below 70%; `--fail-on-new-survivors` fails when a change adds undetected mutants.
 * **No runtime dependencies**: only the standard library, Python ≥ 3.10.
 
 ![Mutants view](docs/mutants-view.png)
@@ -39,9 +41,11 @@ This reads `./mutants` (left by `mutmut run`) and the original sources, and writ
 ```text
 mutmut-dashboard [--mutants-dir mutants] [--project-root .]
                  [--results FILE|-] [--cicd-stats FILE]
+                 [--baseline FILE] [--baseline-label TEXT]
                  [-o mutation-report/index.html] [--json FILE] [--stryker-json FILE] [--markdown FILE]
-                 [--no-html] [--title TEXT] [--open]
-                 [--threshold-low 60] [--threshold-high 80] [--break-under SCORE] [-q]
+                 [--source-url TEMPLATE] [--report-url URL] [--no-html] [--title TEXT] [--open]
+                 [--threshold-low 60] [--threshold-high 80] [--break-under SCORE]
+                 [--fail-on-new-survivors] [-q]
 ```
 
 ### Inputs
@@ -60,6 +64,23 @@ mutmut-dashboard --results results.txt --cicd-stats mutants/mutmut-cicd-stats.js
 mutmut results | mutmut-dashboard --results - --cicd-stats mutants/mutmut-cicd-stats.json
 ```
 
+### Comparing with a baseline
+
+Save the JSON of a reference run (typically the main branch) and pass it as `--baseline` later:
+
+```bash
+mutmut-dashboard --json main-report.json             # on main
+mutmut-dashboard --baseline main-report.json --baseline-label main \
+                 --markdown summary.md --fail-on-new-survivors   # on a branch
+```
+
+The report then shows the score change, marks **new** undetected mutants (undetected now,
+but detected or missing in the baseline) and lists **fixed** ones (undetected in the baseline,
+now killed or removed). Mutant ids such as `x_f__mutmut_3` shift when a function changes, so
+mutants are matched on what they change: file, function, original and replacement code.
+
+`--source-url 'https://github.com/OWNER/REPO/blob/SHA/{path}#L{line}'` links every mutant to its line.
+
 ### Score
 
 As in Stryker, **mutation score = detected / (detected + undetected)**:
@@ -70,24 +91,53 @@ As in Stryker, **mutation score = detected / (detected + undetected)**:
 
 The *covered code* score leaves out `no tests` mutants.
 
-Exit codes: `0` success, `1` score below `--break-under`, `2` invalid input.
+Exit codes: `0` success, `1` a quality gate failed (`--break-under`, `--fail-on-new-survivors`), `2` invalid input.
 
 ## GitHub Action
 
 The repository is also a composite action. It builds the report, uploads it as an
-artifact, writes a job summary with a link to the artifact and can fail the job
-below a score:
+artifact, writes a job summary, compares with the default branch, comments on pull
+requests and can fail the job:
 
 ```yaml
-- run: pip install -e . mutmut pytest
-- run: mutmut run
-- uses: AleTornesello/mutmut-dashboard@main   # pin a tag once one is released
-  id: mutation
-  with:
-    title: My project mutation report
-    break-under: "70"          # optional quality gate (the report is uploaded first)
-- run: echo "Score ${{ steps.mutation.outputs.score }}%"
+on:
+  push:
+    branches: [main]     # main runs produce the baseline that PRs are compared with
+  pull_request:
+
+permissions:
+  contents: read
+  actions: read          # download the main-branch report
+  pull-requests: write   # PR comment
+
+jobs:
+  mutmut:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e . mutmut pytest
+      - run: mutmut run
+      - uses: AleTornesello/mutmut-dashboard@main   # pin a tag once one is released
+        id: mutation
+        with:
+          title: My project mutation report
+          break-under: "70"              # optional gates (the report is uploaded first)
+          fail-on-new-survivors: "true"
+      - run: echo "Score ${{ steps.mutation.outputs.score }}% (${{ steps.mutation.outputs.score-delta }})"
 ```
+
+**How the comparison works:** every run uploads `report.json` in its artifact. On each
+run the action finds the newest artifact with the same name uploaded by a run on the
+baseline branch of this repository (never a fork's), downloads it and compares. The first
+run on a repository, or one after the artifacts expired, simply has nothing to compare
+with. Use `baseline-file` to provide the baseline yourself (e.g. from a cache).
+
+**The PR comment** is identified by a hidden marker based on `artifact-name`, so each push
+updates the same comment instead of adding a new one. Pull requests from forks get a
+read-only token: the comment is then skipped with a warning and the job summary still
+has everything.
 
 | Input | Default | |
 | --- | --- | --- |
@@ -100,9 +150,17 @@ below a score:
 | `break-under` | | fail below this score |
 | `upload-artifact` / `artifact-name` / `retention-days` | `true` / `mutation-report` / repo default | |
 | `job-summary` | `true` | Markdown summary on the run page |
+| `compare` | `true` | compare with the latest report of `baseline-branch` |
+| `baseline-branch` | default branch | |
+| `baseline-file` / `baseline-label` | | use your own baseline JSON / name it |
+| `pr-comment` | `true` | post or update the summary on the pull request |
+| `fail-on-new-survivors` | `false` | fail when the change adds undetected mutants |
+| `source-links` | `true` | link mutants to their line on GitHub |
+| `github-token` | `github.token` | to download the baseline and comment |
 | `python-version` | | set up a specific Python first |
 
-Outputs: `score`, `total`, `survived`, `report-path`, `markdown-path`, `artifact-url`.
+Outputs: `score`, `total`, `survived`, `score-delta`, `new-undetected`, `fixed`, `baseline-label`,
+`report-path`, `markdown-path`, `artifact-url`.
 
 The artifact contains `index.html`, `report.json`, `mutation-testing-report.json`
 (Stryker schema) and `summary.md`.

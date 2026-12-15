@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .compare import Comparison
 
 # Mirrors ``mutmut.stats.status_by_exit_code`` (mutmut 3.x). Anything not listed
 # is reported by mutmut as "suspicious".
@@ -139,6 +142,9 @@ class Report:
     summary_override: Counts | None = None
     # "mutants-dir" (full detail) or "results" (status list only).
     source_kind: str = "mutants-dir"
+    comparison: Comparison | None = None
+    # Link template for source lines, with {path} and {line} placeholders.
+    source_url: str | None = None
 
     @property
     def counts(self) -> Counts:
@@ -154,6 +160,7 @@ class Report:
         return [m for f in self.files for m in f.mutants]
 
     def to_dict(self) -> dict[str, Any]:
+        new_ids = {m.id for m in self.comparison.new_undetected} if self.comparison else set()
         return {
             "schema": "mutmut-dashboard/1",
             "title": self.title,
@@ -162,20 +169,23 @@ class Report:
             "statsTime": self.mutmut_stats.get("stats_time"),
             "sourceKind": self.source_kind,
             "warnings": self.warnings,
+            "sourceUrl": self.source_url,
+            "comparison": self.comparison.to_dict(self.counts.score) if self.comparison else None,
             "files": [
                 {
                     "path": f.path,
                     "source": f.source,
                     "summary": f.counts.to_dict(),
-                    "mutants": [_mutant_dict(m) for m in f.mutants],
+                    "mutants": [_mutant_dict(m, new_ids) for m in f.mutants],
                 }
                 for f in self.files
             ],
         }
 
 
-def _mutant_dict(m: Mutant) -> dict[str, Any]:
+def _mutant_dict(m: Mutant, new_ids: set[str] = frozenset()) -> dict[str, Any]:
     d = asdict(m)
+    d["isNew"] = m.id in new_ids
     d["exitCode"] = d.pop("exit_code")
     d["typeCheckError"] = d.pop("type_check_error")
     if m.span is not None:
