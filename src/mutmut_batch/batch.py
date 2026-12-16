@@ -34,7 +34,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .model import Counts, status_for_exit_code
+from mutmut_dashboard.model import Counts, status_for_exit_code
 
 STATE_VERSION = 1
 CLASS_SEP = "ǁ"  # mutmut's separator between class and method names
@@ -542,7 +542,7 @@ def cmd_merge(args: argparse.Namespace) -> int:
         return EXIT_INPUT_ERROR
     print(f"merged {n} files into {out_dir}")
     if args.report is not None:
-        from .cli import main as dashboard_main
+        from mutmut_dashboard.cli import main as dashboard_main
 
         return dashboard_main(
             ["--mutants-dir", str(out_dir), "--project-root", str(project), "-o", str(args.report / "index.html"), *args.dashboard_args]

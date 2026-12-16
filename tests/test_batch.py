@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from mutmut_dashboard import batch
+from mutmut_batch import batch
 
 FAKE_MUTMUT = textwrap.dedent(
     '''
