@@ -9,3 +9,4 @@ venv/
 mutation-report/
 /mutants/
 examples/*/mutants/
+.mutmut-batch/
