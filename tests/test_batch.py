@@ -157,3 +157,24 @@ def test_merged_dir_feeds_the_dashboard(project):
     from mutmut_dashboard.cli import main
 
     assert main(["--mutants-dir", str(out), "--project-root", str(fixture), "-o", str(project / "r" / "index.html")]) == 0
+
+
+def test_merge_refuses_paths_leaving_the_output_dir(project, tmp_path):
+    run(project, "--include", "src/pkg/a.py")
+    state = json.loads((project / ".mutmut-batch" / "state.json").read_text())
+    state["files"]["../../evil.py"] = dict(state["files"]["src/pkg/a.py"])
+    (project / ".mutmut-batch" / "state.json").write_text(json.dumps(state))
+    with pytest.raises(ValueError, match="unsafe path"):
+        batch.merge([project / ".mutmut-batch"], project / "out", project)
+    assert not (project.parent / "evil.py").exists()
+
+
+def test_merge_does_not_delete_arbitrary_directories(project):
+    run(project, "--include", "src/pkg/a.py")
+    keep = project / "precious"
+    keep.mkdir()
+    (keep / "data.txt").write_text("x")
+    assert batch.main(["merge", "--project-root", str(project), "-o", str(keep)]) == 2
+    assert (keep / "data.txt").exists()
+    assert batch.main(["merge", "--project-root", str(project), "-o", str(project)]) == 2
+    assert (project / "src").exists()

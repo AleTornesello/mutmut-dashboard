@@ -192,7 +192,17 @@ def _module_of_key(key: str) -> str:
 
 
 def slug(rel_path: str) -> str:
-    return re.sub(r"[^A-Za-z0-9_.-]+", "_", rel_path) + "-" + hashlib.sha1(rel_path.encode()).hexdigest()[:8]
+    return re.sub(r"[^A-Za-z0-9_.-]+", "_", rel_path) + "-" + hashlib.sha256(rel_path.encode()).hexdigest()[:8]
+
+
+def safe_join(base: Path, rel: str) -> Path:
+    """``base / rel``, refusing absolute paths and anything that escapes ``base`` (``..``, symlinks)."""
+    if not rel or Path(rel).is_absolute():
+        raise ValueError(f"unsafe path in the state: {rel!r}")
+    target = (base / rel).resolve()
+    if not target.is_relative_to(base.resolve()):
+        raise ValueError(f"unsafe path in the state: {rel!r}")
+    return target
 
 
 def sha256_file(path: Path) -> str:
@@ -341,7 +351,7 @@ def in_shard(rel_path: str, shard: tuple[int, int] | None) -> bool:
     if shard is None:
         return True
     index, total = shard
-    return int(hashlib.sha1(rel_path.encode()).hexdigest(), 16) % total == index - 1
+    return int(hashlib.sha256(rel_path.encode()).hexdigest(), 16) % total == index - 1
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -426,7 +436,11 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     print_summary(state, [f for f in discover_files(project, args.source_path, args.include, args.exclude)])
     if args.merge:
-        merge([state_dir], state_dir / "merged" / "mutants", project)
+        try:
+            merge([state_dir], state_dir / "merged" / "mutants", project)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_INPUT_ERROR
         print(f"merged results: {state_dir / 'merged' / 'mutants'}")
     return EXIT_FAILURES if failures else EXIT_OK
 
@@ -491,13 +505,20 @@ def merge(state_dirs: list[Path], out_dir: Path, project: Path) -> int:
         for rel, entry in state["files"].items():
             if entry["status"] != DONE or not entry.get("snapshot"):
                 continue
-            snap = sd / entry["snapshot"]
+            safe_join(project, rel)  # the file name becomes a path below out_dir
+            snap = safe_join(sd, entry["snapshot"])
             if not (snap / "meta").is_file():
                 continue
             if rel not in best or entry["finished_at"] > best[rel][0]:
                 best[rel] = (entry["finished_at"], snap)
 
+    out_dir = out_dir.resolve()
     if out_dir.exists():
+        # only ever replace a previous merge result, never an arbitrary directory (e.g. -o .)
+        if any(out_dir.iterdir()) and not (out_dir / "mutmut-stats.json").is_file():
+            raise ValueError(f"refusing to overwrite {out_dir}: it is not a merged mutants directory")
+        if out_dir == project.resolve() or out_dir in project.resolve().parents:
+            raise ValueError(f"refusing to overwrite {out_dir}: it contains the project")
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True)
 
@@ -510,7 +531,7 @@ def merge(state_dirs: list[Path], out_dir: Path, project: Path) -> int:
     }
     latest_globals: tuple[str, dict] = ("", {})
     for rel, (finished_at, snap) in sorted(best.items()):
-        target = out_dir / rel
+        target = safe_join(out_dir, rel)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(snap / "meta", out_dir / (rel + ".meta"))
         if (snap / "mutated").is_file():
