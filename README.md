@@ -93,6 +93,36 @@ The *covered code* score leaves out `no tests` mutants.
 
 Exit codes: `0` success, `1` a quality gate failed (`--break-under`, `--fail-on-new-survivors`), `2` invalid input.
 
+## Large projects: one file at a time (`mutmut-batch`)
+
+On a big code base `mutmut run` can take hours, and every run overwrites the previous
+results. `mutmut-batch` runs mutmut **once per source file**, snapshots the result of each
+file and remembers it, so you can stop, continue in several batches, retry only what failed,
+and merge everything at the end. Files that are done (and whose source did not change) are never
+run again.
+
+```bash
+mutmut-batch run --limit 20        # batch 1: the first 20 pending files
+mutmut-batch run --max-time 2h     # batch 2: start no new file after 2 hours
+mutmut-batch run                   # keep going until everything is done
+mutmut-batch status                # pending / failed / changed files, score so far
+mutmut-batch merge --report mutation-report -- --break-under 70
+```
+
+* Files come from mutmut's own config (`source_paths`, `only_mutate`, `do_not_mutate`); narrow them with
+  `--source-path`, `--include 'src/billing/*'` and `--exclude`.
+* Results live in `.mutmut-batch/` (`state.json`, a snapshot per file, the mutmut log per file). `run` ends by
+  rebuilding `.mutmut-batch/merged/mutants`, a regular `mutants/` directory that `mutmut-dashboard --mutants-dir` reads.
+  `merge --report DIR` builds the HTML report straight from it; arguments after `--` go to `mutmut-dashboard`.
+* Interrupting with Ctrl-C is safe: finished files stay saved. Failed or timed-out files are retried by the next `run`
+  (`--only-failed` retries only those, `--file-timeout 30m` kills a stuck file, `--force` reruns everything).
+* **Several machines:** `run --shard 1/3` takes a stable third of the files. Copy each `.mutmut-batch/` next to the
+  others and run `merge --also-state DIR2 --also-state DIR3`.
+* Extra `mutmut run` options: `--mutmut-arg=--max-children=8` (repeatable); `--mutmut-cmd 'python -m mutmut'`.
+* A file is rerun when its source changes. Changes to the *tests* are not tracked: use `--force` for that.
+* Every `mutmut run` starts with mutmut's clean test run, so each file costs at least one pass of the test suite
+  before its own mutants. Mutmut caches its test statistics in `mutants/`, which `mutmut-batch` keeps between files.
+
 ## GitHub Action
 
 The repository is also a composite action. It builds the report, uploads it as an
