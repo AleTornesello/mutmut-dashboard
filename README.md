@@ -4,7 +4,7 @@ Small utilities around [mutmut](https://github.com/boxed/mutmut), the mutation-t
 
 | Command | What it does |
 | --- | --- |
-| [`mutmut-dashboard`](#mutmut-dashboard-html-report) | Turns mutmut results into an interactive, Stryker-style HTML report, with comparison to a baseline, PR comments and quality gates. Also available as a [GitHub Action](#github-action). |
+| [`mutmut-dashboard`](#mutmut-dashboard-html-report) | Turns mutmut results into an interactive, Stryker-style HTML report, with comparison to a baseline, PR comments and quality gates. Also available as a [GitHub Action](#github-action-mutmut-dashboard). |
 | [`mutmut-batch`](#mutmut-batch-one-file-at-a-time) | Runs mutmut one file at a time, so a multi-hour run can be split in batches, resumed after a stop and merged at the end, without rerunning finished files. |
 
 ```bash
@@ -141,9 +141,9 @@ mutmut-batch merge --report mutation-report -- --break-under 70
 * Every `mutmut run` starts with mutmut's clean test run, so each file costs at least one pass of the test suite
   before its own mutants. Mutmut caches its test statistics in `mutants/`, which `mutmut-batch` keeps between files.
 
-## GitHub Action
+## GitHub Action (mutmut-dashboard)
 
-The repository is also a composite action. It builds the report, uploads it as an
+The repository is also a composite action, specific to `mutmut-dashboard`. It builds the report, uploads it as an
 artifact, writes a job summary, compares with the default branch, comments on pull
 requests and can fail the job:
 

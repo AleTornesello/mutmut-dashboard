@@ -117,7 +117,7 @@ runs:
       with:
         python-version: ${{ inputs.python-version }}
 
-    - name: Install mutmut-toolkit
+    - name: Install mutmut-dashboard
       shell: bash
       run: python3 -m pip install --quiet --disable-pip-version-check "$GITHUB_ACTION_PATH"
 
