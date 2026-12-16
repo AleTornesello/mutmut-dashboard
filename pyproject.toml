@@ -3,12 +3,12 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "mutmut-dashboard"
+name = "mutmut-toolkit"
 version = "0.1.0"
-description = "Turn mutmut mutation-testing results into a Stryker-style interactive HTML report."
+description = "Utilities for mutmut: a Stryker-style HTML report (mutmut-dashboard) and a one-file-at-a-time batch runner (mutmut-batch)."
 readme = "README.md"
 requires-python = ">=3.10"
-keywords = ["mutmut", "mutation testing", "report", "html", "stryker"]
+keywords = ["mutmut", "mutation testing", "report", "html", "stryker", "batch"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Topic :: Software Development :: Testing",

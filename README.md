@@ -1,7 +1,31 @@
-# mutmut-dashboard
+# mutmut-toolkit
 
-Turn [mutmut](https://github.com/boxed/mutmut) mutation-testing results into an
-interactive HTML report, in the spirit of the [Stryker](https://stryker-mutator.io/) report.
+Small utilities around [mutmut](https://github.com/boxed/mutmut), the mutation-testing tool for Python.
+
+| Command | What it does |
+| --- | --- |
+| [`mutmut-dashboard`](#mutmut-dashboard-html-report) | Turns mutmut results into an interactive, Stryker-style HTML report, with comparison to a baseline, PR comments and quality gates. Also available as a [GitHub Action](#github-action-mutmut-dashboard). |
+| [`mutmut-batch`](#mutmut-batch-one-file-at-a-time) | Runs mutmut one file at a time, so a multi-hour run can be split in batches, resumed after a stop and merged at the end, without rerunning finished files. |
+
+```bash
+pip install git+https://github.com/AleTornesello/mutmut-dashboard   # installs both commands
+
+mutmut-batch run --limit 20      # mutate a batch of files (repeat, finished files are skipped)
+mutmut-batch merge --report mutation-report
+```
+
+## Install
+
+```bash
+pip install git+https://github.com/AleTornesello/mutmut-dashboard
+```
+
+This installs the `mutmut-dashboard` and `mutmut-batch` commands (Python ≥ 3.10, no runtime dependencies besides mutmut itself for `mutmut-batch`).
+
+## mutmut-dashboard: HTML report
+
+Turn mutmut mutation-testing results into an interactive HTML report, in the spirit of the
+[Stryker](https://stryker-mutator.io/) report.
 
 ![File view with a surviving mutant opened](docs/file-view.png)
 
@@ -20,13 +44,7 @@ interactive HTML report, in the spirit of the [Stryker](https://stryker-mutator.
 
 ![Mutants view](docs/mutants-view.png)
 
-## Install
-
-```bash
-pip install git+https://github.com/AleTornesello/mutmut-dashboard
-```
-
-## Usage
+### Usage
 
 Run mutmut as usual, then build the report from the project root:
 
@@ -93,7 +111,7 @@ The *covered code* score leaves out `no tests` mutants.
 
 Exit codes: `0` success, `1` a quality gate failed (`--break-under`, `--fail-on-new-survivors`), `2` invalid input.
 
-## Large projects: one file at a time (`mutmut-batch`)
+## mutmut-batch: one file at a time
 
 On a big code base `mutmut run` can take hours, and every run overwrites the previous
 results. `mutmut-batch` runs mutmut **once per source file**, snapshots the result of each
@@ -123,9 +141,9 @@ mutmut-batch merge --report mutation-report -- --break-under 70
 * Every `mutmut run` starts with mutmut's clean test run, so each file costs at least one pass of the test suite
   before its own mutants. Mutmut caches its test statistics in `mutants/`, which `mutmut-batch` keeps between files.
 
-## GitHub Action
+## GitHub Action (mutmut-dashboard)
 
-The repository is also a composite action. It builds the report, uploads it as an
+The repository is also a composite action, specific to `mutmut-dashboard`. It builds the report, uploads it as an
 artifact, writes a job summary, compares with the default branch, comments on pull
 requests and can fail the job:
 
